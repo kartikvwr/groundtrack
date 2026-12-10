@@ -1,0 +1,43 @@
+const {chromium}=require('/Users/kartikns/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {pathToFileURL}=require('node:url');
+const path=require('node:path'), assert=require('node:assert/strict');
+(async()=>{
+  const browser=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
+  try{
+    const page=await browser.newPage({viewport:{width:1280,height:900}});
+    const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    await page.goto(pathToFileURL(path.resolve(__dirname,'../dist/index.html')).href);
+    await page.locator('#workspace').waitFor({state:'visible'});
+    assert.equal(await page.locator('#alertCount').innerText(),'0');
+    await page.getByRole('button',{name:'Real clips',exact:true}).click();
+    assert.equal(await page.locator('#clipCount').innerText(),'8 / 15');
+    assert.equal(await page.locator('#clipImage').evaluate(e=>e.complete&&e.naturalWidth),384);
+    await page.locator('#clipChoice').selectOption('people');
+    assert.equal(await page.locator('#clipCount').innerText(),'12 / 15');
+    await page.locator('#clipSecond').fill('7');
+    assert.match(await page.locator('#predictions').innerText(),/skipped/);
+    assert.equal(await page.locator('.detBox').count(),0);
+    await page.locator('#detView').selectOption('all');
+    assert.match(await page.locator('#predictions').innerText(),/person/);
+    assert.ok(await page.locator('.detBox').count()>0);
+    await page.locator('#sensitivity').selectOption('15');
+    assert.notEqual(await page.locator('#clipCount').innerText(),'12 / 15');
+    await page.locator('#motionRows button').last().click();
+    assert.match(await page.locator('#clipClock').innerText(),/14 s/);
+    await page.getByRole('button',{name:'24-hour patrol',exact:true}).click();
+    assert.match(await page.locator('#daySummary').innerText(),/09:00 and 14:00/);
+    await page.locator('#dayHistory button').first().click();
+    assert.match(await page.locator('#dayTime').innerText(),/00:01:00/);
+    assert.equal(await page.locator('#dayHistory tr').count(),1);
+    await page.locator('#dayIndex').fill('0');
+    assert.match(await page.locator('#daySummary').innerText(),/0 gate dwell alerts/);
+    await page.locator('#dayEnd').click();
+    assert.equal(await page.locator('#dayHistory tr').count(),5);
+    await page.setViewportSize({width:390,height:844});
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    await page.getByRole('button',{name:'Frame index',exact:true}).click();
+    assert.equal(await page.locator('#framesTable tbody tr').count(),91);
+    assert.deepEqual(errors,[]);
+    console.log('Passed real-media decoding, filters, scrubbing, day history, gap controls, legacy index, mobile width.');
+  }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1});

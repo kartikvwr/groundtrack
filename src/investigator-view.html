@@ -1,0 +1,13 @@
+<section id="investigate" hidden>
+<div class="ivHeading"><div><h1>Patrol investigator<span class="titlePeriod">.</span></h1><p>Follow a sighting from question to frame.</p></div><label>Evidence record<select id="ivSource"></select></label></div>
+<div class="caseGrid">
+<article class="atlasPanel" aria-label="Evidence viewer">
+<div class="atlasHead"><h2 id="atlasTitle">Site reconstruction</h2><span id="atlasZone"></span></div>
+<div class="atlasMedia" id="atlasMedia"></div>
+<div class="atlasControls"><div class="frameIdentity"><strong id="atlasTime"></strong><span id="atlasFrame"></span></div><div class="atlasActions"><button type="button" id="atlasPrev" aria-label="Previous cited frame">‹</button><span id="atlasPosition"></span><button type="button" id="atlasNext" aria-label="Next cited frame">›</button><button type="button" id="atlasInspect">Inspect</button></div></div>
+</article>
+<article id="ivResult" aria-live="polite" class="finding"><div class="findingTag"><span class="findingMark" aria-hidden="true"></span>Investigator finding</div><div class="ivStatus" id="ivStatus"></div><h2 id="ivTitle"></h2><p id="ivBody"></p><div id="visitTimes" aria-label="Show a crossing on the map" hidden></div></article></div>
+<div class="questionPanel"><form id="ivForm"><label for="ivQuery">Ask the investigator</label><div class="queryLine"><input id="ivQuery" required maxlength="500" autocomplete="off" placeholder="Ask about a sighting, crossing or alert"><button class="primary" type="submit">Investigate</button></div></form><div id="ivExamples" aria-label="Example questions"></div></div>
+<section class="ivSection" aria-label="Frame evidence"><div class="panelhead"><h2>Evidence strip</h2><span id="ivCount"></span></div><div id="ivFrames"></div><button class="rowBtn" id="ivMore" hidden></button></section>
+<details class="ivMethod"><summary>How the investigator works</summary><p>A local Model2Vec language model matches your question to a supported search. The investigator reads detections, crossings and track records, then composes the answer from those results. The three day scenarios share the same crossings and vary the available identity evidence. Day frames are simulated observation records. Diagrams reconstruct those records; original images are available in the benchmark and street recordings.</p><p>Language encoder: <a href="https://huggingface.co/minishlab/potion-base-2M">MinishLab potion-base-2M</a> (MIT). Model weights are quantized for offline use.</p><details><summary>Model license</summary><pre style="white-space:pre-wrap">/*POTION_NOTICE*/</pre></details></details>
+</section>
