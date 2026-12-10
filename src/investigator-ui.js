@@ -11,7 +11,7 @@ function initInvestigator(){
   }
   group("24-hour gate records",[["linked","Day patrol · persistent IDs"],["unlinked","Day patrol · visit-only IDs"],["different","Day patrol · distinct IDs"]]);
   group("Street recordings",clips.map(c=>[c.id,c.title]));
-  group("Controlled patrols",patrols.map(p=>[p.id,p.name]));
+  group("Archived patrols · on-time telemetry",patrols.map(p=>[p.id,p.name]));
   function database(){
     const key=sources.value,p=patrols.find(p=>p.id===key),c=clips.find(c=>c.id===key);
     if(key===uploadSource)return uploaded;
@@ -104,7 +104,9 @@ function initInvestigator(){
   }
   function run(){
     if(!query.value.trim()){query.focus();return;}
-    result=Investigator.answer(query.value,database(),route);expanded=false;focusIndex=0;
+    const record = database();
+    $("ivArchiveNote").hidden = record.kind !== "benchmark";
+    result=Investigator.answer(query.value,record,route);expanded=false;focusIndex=0;
     $("ivStatus").textContent=result.status;$("ivTitle").textContent=result.title;$("ivBody").textContent=result.body;renderEvidence();
   }
   function suggestions(){

@@ -95,3 +95,5 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 #investigate[data-uploaded] .findingTag{margin-bottom:0}
 #investigate[data-uploaded] #ivBody{white-space:pre-line}
 @media(max-width:680px){#investigate[data-uploaded] .ivHeading label{width:100%}}
+
+.healthWarning{margin:12px 0;padding:12px 16px;border-left:4px solid #a14e15;background:#fff1df;color:#63320f}

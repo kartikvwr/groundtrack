@@ -59,6 +59,7 @@ function render(){
   const events=analysis.events.filter(e=>e.ready<=clock);
   const entries=events.filter(e=>e.type==="entry"), exits=events.filter(e=>e.type==="exit");
   const warnings=events.filter(e=>e.alert),expired=published.length-verified.length;
+  $("healthWarning").hidden = expired === 0;
   $("clock").max=analysis.end;$("clock").value=clock;$("clockText").textContent=time(clock);
   $("frame").src=f.src;$("frameNo").textContent=fid(last)+" / "+time(row.t);
   $("objects").textContent=summaryObjects(f)+" · "+f.timestamp.slice(11,19)+" IST";
@@ -104,7 +105,7 @@ function renderLab(){
   $("breakdown").innerHTML='<table><thead><tr><th>Patrol</th><th>Labeled entries</th><th>Latest pose</th><th>Matched pose</th></tr></thead><tbody>'+patrols.map(p=>{const nums=k=>{
     const r=Engine.run(p.frames,delay,k);
     const entries=r.events.filter(e=>e.type==="entry");
-    const score=Engine.scorePatrol(r.rows,entries.length,truth[p.id].length);
+    const score=Engine.scorePatrol(r.rows,entries.length,truth[p.id].length,p.schedule);
     const observed=entries.map(e=>"+"+e.t+" s").join(", ")||"none";
     return score.outcome+" · "+score.covered+"/"+r.rows.length+" frames · observed entries: "+observed;
   };return '<tr><td><button class="rowBtn" data-id="'+p.id+'">'+p.name+' ↗</button></td><td>'+(truth[p.id].map(t=>"+"+t+" s").join(", ")||"None")+'</td><td>'+nums("latest")+'</td><td>'+nums("aligned")+'</td></tr>';}).join("")+'</tbody></table>';
