@@ -1,0 +1,474 @@
+[
+  {
+    "frame": "D001",
+    "second": 0,
+    "time": "2026-12-09T00:00:00+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": [
+      {
+        "kind": "person",
+        "track": "P04",
+        "offset_m": 1
+      }
+    ]
+  },
+  {
+    "frame": "D002",
+    "second": 10,
+    "time": "2026-12-09T00:00:10+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": [
+      {
+        "kind": "person",
+        "track": "P04",
+        "offset_m": 1
+      }
+    ]
+  },
+  {
+    "frame": "D003",
+    "second": 20,
+    "time": "2026-12-09T00:00:20+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": [
+      {
+        "kind": "person",
+        "track": "P04",
+        "offset_m": 1
+      }
+    ]
+  },
+  {
+    "frame": "D004",
+    "second": 30,
+    "time": "2026-12-09T00:00:30+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": [
+      {
+        "kind": "person",
+        "track": "P04",
+        "offset_m": 1
+      }
+    ]
+  },
+  {
+    "frame": "D005",
+    "second": 40,
+    "time": "2026-12-09T00:00:40+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": [
+      {
+        "kind": "person",
+        "track": "P04",
+        "offset_m": 1
+      }
+    ]
+  },
+  {
+    "frame": "D006",
+    "second": 50,
+    "time": "2026-12-09T00:00:50+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": [
+      {
+        "kind": "person",
+        "track": "P04",
+        "offset_m": 1
+      }
+    ]
+  },
+  {
+    "frame": "D007",
+    "second": 60,
+    "time": "2026-12-09T00:01:00+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": [
+      {
+        "kind": "person",
+        "track": "P04",
+        "offset_m": 1
+      }
+    ]
+  },
+  {
+    "frame": "D008",
+    "second": 70,
+    "time": "2026-12-09T00:01:10+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": []
+  },
+  {
+    "frame": "D009",
+    "second": 3600,
+    "time": "2026-12-09T01:00:00+05:30",
+    "zone": "Loading bay",
+    "camera_x_m": 12,
+    "altitude_m": 20,
+    "objects": []
+  },
+  {
+    "frame": "D010",
+    "second": 7200,
+    "time": "2026-12-09T02:00:00+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": []
+  },
+  {
+    "frame": "D011",
+    "second": 10800,
+    "time": "2026-12-09T03:00:00+05:30",
+    "zone": "Loading bay",
+    "camera_x_m": 12,
+    "altitude_m": 20,
+    "objects": []
+  },
+  {
+    "frame": "D012",
+    "second": 14400,
+    "time": "2026-12-09T04:00:00+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": []
+  },
+  {
+    "frame": "D013",
+    "second": 18000,
+    "time": "2026-12-09T05:00:00+05:30",
+    "zone": "Loading bay",
+    "camera_x_m": 12,
+    "altitude_m": 20,
+    "objects": []
+  },
+  {
+    "frame": "D014",
+    "second": 21600,
+    "time": "2026-12-09T06:00:00+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": []
+  },
+  {
+    "frame": "D015",
+    "second": 25200,
+    "time": "2026-12-09T07:00:00+05:30",
+    "zone": "Loading bay",
+    "camera_x_m": 12,
+    "altitude_m": 20,
+    "objects": []
+  },
+  {
+    "frame": "D016",
+    "second": 28800,
+    "time": "2026-12-09T08:00:00+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": []
+  },
+  {
+    "frame": "D017",
+    "second": 32395,
+    "time": "2026-12-09T08:59:55+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": [
+      {
+        "kind": "truck",
+        "track": "T17",
+        "description": "Blue Ford F-150",
+        "offset_m": -1
+      }
+    ]
+  },
+  {
+    "frame": "D018",
+    "second": 32400,
+    "time": "2026-12-09T09:00:00+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": [
+      {
+        "kind": "truck",
+        "track": "T17",
+        "description": "Blue Ford F-150",
+        "offset_m": 2
+      }
+    ]
+  },
+  {
+    "frame": "D019",
+    "second": 32405,
+    "time": "2026-12-09T09:00:05+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": [
+      {
+        "kind": "truck",
+        "track": "T17",
+        "description": "Blue Ford F-150",
+        "offset_m": 5
+      }
+    ]
+  },
+  {
+    "frame": "D020",
+    "second": 32455,
+    "time": "2026-12-09T09:00:55+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": [
+      {
+        "kind": "truck",
+        "track": "T17",
+        "description": "Blue Ford F-150",
+        "offset_m": 3
+      }
+    ]
+  },
+  {
+    "frame": "D021",
+    "second": 32460,
+    "time": "2026-12-09T09:01:00+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": [
+      {
+        "kind": "truck",
+        "track": "T17",
+        "description": "Blue Ford F-150",
+        "offset_m": 0
+      }
+    ]
+  },
+  {
+    "frame": "D022",
+    "second": 36000,
+    "time": "2026-12-09T10:00:00+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": []
+  },
+  {
+    "frame": "D023",
+    "second": 39600,
+    "time": "2026-12-09T11:00:00+05:30",
+    "zone": "Loading bay",
+    "camera_x_m": 12,
+    "altitude_m": 20,
+    "objects": []
+  },
+  {
+    "frame": "D024",
+    "second": 43200,
+    "time": "2026-12-09T12:00:00+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": []
+  },
+  {
+    "frame": "D025",
+    "second": 46800,
+    "time": "2026-12-09T13:00:00+05:30",
+    "zone": "Loading bay",
+    "camera_x_m": 12,
+    "altitude_m": 20,
+    "objects": []
+  },
+  {
+    "frame": "D026",
+    "second": 50395,
+    "time": "2026-12-09T13:59:55+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": [
+      {
+        "kind": "truck",
+        "track": "T17",
+        "description": "Blue Ford F-150",
+        "offset_m": -1
+      }
+    ]
+  },
+  {
+    "frame": "D027",
+    "second": 50400,
+    "time": "2026-12-09T14:00:00+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": [
+      {
+        "kind": "truck",
+        "track": "T17",
+        "description": "Blue Ford F-150",
+        "offset_m": 2
+      }
+    ]
+  },
+  {
+    "frame": "D028",
+    "second": 50405,
+    "time": "2026-12-09T14:00:05+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": [
+      {
+        "kind": "truck",
+        "track": "T17",
+        "description": "Blue Ford F-150",
+        "offset_m": 5
+      }
+    ]
+  },
+  {
+    "frame": "D029",
+    "second": 50455,
+    "time": "2026-12-09T14:00:55+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": [
+      {
+        "kind": "truck",
+        "track": "T17",
+        "description": "Blue Ford F-150",
+        "offset_m": 3
+      }
+    ]
+  },
+  {
+    "frame": "D030",
+    "second": 50460,
+    "time": "2026-12-09T14:01:00+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": [
+      {
+        "kind": "truck",
+        "track": "T17",
+        "description": "Blue Ford F-150",
+        "offset_m": 0
+      }
+    ]
+  },
+  {
+    "frame": "D031",
+    "second": 54000,
+    "time": "2026-12-09T15:00:00+05:30",
+    "zone": "Loading bay",
+    "camera_x_m": 12,
+    "altitude_m": 20,
+    "objects": []
+  },
+  {
+    "frame": "D032",
+    "second": 57600,
+    "time": "2026-12-09T16:00:00+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": []
+  },
+  {
+    "frame": "D033",
+    "second": 61200,
+    "time": "2026-12-09T17:00:00+05:30",
+    "zone": "Loading bay",
+    "camera_x_m": 12,
+    "altitude_m": 20,
+    "objects": []
+  },
+  {
+    "frame": "D034",
+    "second": 64800,
+    "time": "2026-12-09T18:00:00+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": []
+  },
+  {
+    "frame": "D035",
+    "second": 68400,
+    "time": "2026-12-09T19:00:00+05:30",
+    "zone": "Loading bay",
+    "camera_x_m": 12,
+    "altitude_m": 20,
+    "objects": []
+  },
+  {
+    "frame": "D036",
+    "second": 72000,
+    "time": "2026-12-09T20:00:00+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": []
+  },
+  {
+    "frame": "D037",
+    "second": 75600,
+    "time": "2026-12-09T21:00:00+05:30",
+    "zone": "Loading bay",
+    "camera_x_m": 12,
+    "altitude_m": 20,
+    "objects": []
+  },
+  {
+    "frame": "D038",
+    "second": 79200,
+    "time": "2026-12-09T22:00:00+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": []
+  },
+  {
+    "frame": "D039",
+    "second": 82800,
+    "time": "2026-12-09T23:00:00+05:30",
+    "zone": "Loading bay",
+    "camera_x_m": 12,
+    "altitude_m": 20,
+    "objects": []
+  },
+  {
+    "frame": "D040",
+    "second": 86400,
+    "time": "2026-12-10T00:00:00+05:30",
+    "zone": "Main gate",
+    "camera_x_m": -1,
+    "altitude_m": 20,
+    "objects": []
+  }
+]
