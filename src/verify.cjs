@@ -48,5 +48,18 @@ assert.deepEqual(crossings([[-1,0],[.08,0],[-.05,0],[.1,0],[1,0]]),["entry"]);
 assert.deepEqual(crossings([[-1,0],null,[1,0]]),[]);
 const gap=probe([[-1,0],null,[1,0]]).filter(f=>f.obs.truck);
 assert.equal(Engine.run(gap,0).events.length,0);
+function score(points,labels,delay,policy){
+  const measured=Engine.metrics([{id:"probe",frames:probe(points)}],{probe:labels},delay,policy);
+  return [measured.patrolsCorrect,measured.patrolsIncorrect,measured.patrolsUnverified];
+}
+assert.deepEqual(score([[-2,0],[-2,0]],[],1,"latest"),[0,0,1],"partial zero-count cannot pass");
+assert.deepEqual(score([[-2,0],[-2,0]],[],0,"aligned"),[1,0,0]);
+assert.deepEqual(score([[-2,0],[-2,0]],[1],0,"aligned"),[0,1,0]);
+assert.deepEqual(score([[-2,0],[-2,0]],[],4,"aligned"),[0,0,1]);
+assert.deepEqual(score([],[],0,"aligned"),[0,0,1]);
+assert.equal(Engine.scorePatrol(Engine.run(gap,0).rows,0,0).outcome,"Unverified");
+for(const record of records){
+  assert.equal(record.patrolsCorrect+record.patrolsIncorrect+record.patrolsUnverified,patrols.length);
+}
 require('fs').writeFileSync(__dirname+'/results.json',JSON.stringify(records,null,2));
-console.table(records.map(({delay,policy,patrolsCorrect,matched,confirmed,entryTotal,walkwayTotal,decisions})=>({delay,policy,patrolsCorrect,matched,confirmed,entryTotal,walkwayTotal,decisions:decisions.join(',')})));
+console.table(records.map(({delay,policy,patrolsCorrect,patrolsIncorrect,patrolsUnverified,matched,confirmed,entryTotal,walkwayTotal,decisions})=>({delay,policy,patrolsCorrect,patrolsIncorrect,patrolsUnverified,matched,confirmed,entryTotal,walkwayTotal,decisions:decisions.join(',')})));

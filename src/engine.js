@@ -84,16 +84,24 @@ const Engine = (() => {
     }
     return {rows,events,end:Math.max(...rows.map(r=>r.ready))};
   }
+  function scorePatrol(rows, entryCount, expectedCount) {
+    const covered = rows.filter(row=>row.verified).length;
+    const continuous = rows.every((row,i)=>i===0 || row.t-rows[i-1].t===1);
+    if (!covered || covered !== rows.length || !continuous) return {covered,outcome:"Unverified"};
+    return {covered,outcome:entryCount===expectedCount?"Correct":"Incorrect"};
+  }
   function metrics(patrols, truth, delay, policy) {
-    let patrolsCorrect=0, matched=0, confirmed=0, expected=0, entryTotal=0, walkwayTotal=0;
+    let patrolsCorrect=0, patrolsIncorrect=0, patrolsUnverified=0, matched=0, confirmed=0, expected=0, entryTotal=0, walkwayTotal=0;
     const decisions=[];
     for (const p of patrols) {
       const out=run(p.frames,delay,policy), target=truth[p.id];
       const entries=out.events.filter(e=>e.type==="entry");
-      const count=out.rows.filter(row=>row.verified).length;
-      confirmed+=count; expected+=target.length; entryTotal+=entries.length;
+      const {covered,outcome}=scorePatrol(out.rows,entries.length,target.length);
+      confirmed+=covered; expected+=target.length; entryTotal+=entries.length;
       walkwayTotal+=out.events.filter(e=>e.type==="walkway").length;
-      if (count && entries.length===target.length) patrolsCorrect++;
+      if (outcome==="Unverified") patrolsUnverified++;
+      else if (outcome==="Correct") patrolsCorrect++;
+      else patrolsIncorrect++;
       for (const entry of entries) {
         if (target.includes(entry.t)) {
           matched++;
@@ -101,8 +109,8 @@ const Engine = (() => {
         }
       }
     }
-    return {patrolsCorrect,matched,expected,confirmed,entryTotal,walkwayTotal,decisions};
+    return {patrolsCorrect,patrolsIncorrect,patrolsUnverified,matched,expected,confirmed,entryTotal,walkwayTotal,decisions};
   }
-  return {detect,project,run,metrics,delays,waitLimit};
+  return {detect,project,run,scorePatrol,metrics,delays,waitLimit};
 })();
 if (typeof module !== "undefined" && module.exports) module.exports=Engine;

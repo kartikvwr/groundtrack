@@ -98,10 +98,16 @@ function renderArchive(){
 const titles={screen:"Screen centre",latest:"Latest available pose",aligned:"Matched capture time"};
 function renderLab(){
   const results=Object.keys(titles).map(policy=>[policy,Engine.metrics(patrols,truth,delay,policy)]);
-  $("lab").innerHTML='<table><thead><tr><th>Method</th><th>Correct patrol counts</th><th>Exact entry times</th><th>Frames evaluated</th><th>Entries reported</th></tr></thead><tbody>'+results.map(([k,r])=>'<tr><td><strong>'+titles[k]+'</strong></td><td>'+(r.confirmed?r.patrolsCorrect+" / 7":"Unverified")+'</td><td>'+r.matched+' / 6</td><td>'+r.confirmed+' / 91</td><td>'+r.entryTotal+'</td></tr>').join("")+'</tbody></table>';
+  $("lab").innerHTML='<table><thead><tr><th>Method</th><th>Correct</th><th>Incorrect</th><th>Unverified patrols</th><th>Exact entry times</th><th>Frames evaluated</th><th>Entries reported</th></tr></thead><tbody>'+results.map(([k,r])=>'<tr><td><strong>'+titles[k]+'</strong></td><td>'+r.patrolsCorrect+'</td><td>'+r.patrolsIncorrect+'</td><td>'+r.patrolsUnverified+'</td><td>'+r.matched+' / 6</td><td>'+r.confirmed+' / 91</td><td>'+r.entryTotal+'</td></tr>').join("")+'</tbody></table>';
   const aligned=results[2][1], latest=results[1][1];
   $("finding").textContent=delay>3?"At 4 s, every exact match misses the 3 s deadline. All 91 images remain indexed. No verified entry count is available.":delay===0?"Both pose-based methods recover all six entry times. Screen-centre counting reaches the same total by inventing one entry and missing another.":"Matching capture times recovers "+aligned.matched+" of six entry times with a "+delay+" s reporting delay. Using the latest packet recovers "+latest.matched+" exact times.";
-  $("breakdown").innerHTML='<table><thead><tr><th>Patrol</th><th>Labeled entries</th><th>Latest pose</th><th>Matched pose</th></tr></thead><tbody>'+patrols.map(p=>{const nums=k=>{const r=Engine.run(p.frames,delay,k);if(!r.rows.some(x=>x.verified))return "Unverified";return r.events.filter(e=>e.type==="entry").map(e=>"+"+e.t+" s").join(", ")||"None";};return '<tr><td><button class="rowBtn" data-id="'+p.id+'">'+p.name+' ↗</button></td><td>'+(truth[p.id].map(t=>"+"+t+" s").join(", ")||"None")+'</td><td>'+nums("latest")+'</td><td>'+nums("aligned")+'</td></tr>';}).join("")+'</tbody></table>';
+  $("breakdown").innerHTML='<table><thead><tr><th>Patrol</th><th>Labeled entries</th><th>Latest pose</th><th>Matched pose</th></tr></thead><tbody>'+patrols.map(p=>{const nums=k=>{
+    const r=Engine.run(p.frames,delay,k);
+    const entries=r.events.filter(e=>e.type==="entry");
+    const score=Engine.scorePatrol(r.rows,entries.length,truth[p.id].length);
+    const observed=entries.map(e=>"+"+e.t+" s").join(", ")||"none";
+    return score.outcome+" · "+score.covered+"/"+r.rows.length+" frames · observed entries: "+observed;
+  };return '<tr><td><button class="rowBtn" data-id="'+p.id+'">'+p.name+' ↗</button></td><td>'+(truth[p.id].map(t=>"+"+t+" s").join(", ")||"None")+'</td><td>'+nums("latest")+'</td><td>'+nums("aligned")+'</td></tr>';}).join("")+'</tbody></table>';
   $("breakdown").querySelectorAll("button").forEach(b=>b.onclick=()=>{navigate("patrol");selectPatrol(b.dataset.id,0);window.scrollTo(0,0);});
 }
 async function start(){
