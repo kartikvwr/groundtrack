@@ -11,8 +11,9 @@ from reportlab.pdfbase.ttfonts import TTFont
 from xml.sax.saxutils import escape
 
 HERE=Path(__file__).resolve().parent
-ROOT=HERE.parent.parent
 OUT=HERE.parent/'dist/Groundtrack-report.pdf'
+DEMO='https://kartikvwr.github.io/groundtrack/'
+PAGE_COUNT=7
 for n,f in [('Body','Arial.ttf'),('Bold','Arial Bold.ttf')]:
     pdfmetrics.registerFont(TTFont(n,'/System/Library/Fonts/Supplemental/'+f))
 W,H=A4; M=42; WIDTH=W-2*M
@@ -32,7 +33,7 @@ def page(n,tag,title,deck):
     rect(0,0,W,8,green);txt(M,25,'GROUNDTRACK', 'Bold',11);txt(M+100,26,'/   ENGINEERING REPORT',size=9,col=muted)
     hr(54);label(M,72,tag);txt(M,92,title,'Bold',26);para(deck,M,137,WIDTH,12,17,muted)
     hr(H-48);txt(M,H-37,'Kartik  /  FlytBase Agentic AI Engineer assignment',size=9,col=muted)
-    txt(W-M-36,H-37,f'{n}  /  6',size=9,col=muted)
+    txt(W-M-36,H-37,f'{n}  /  {PAGE_COUNT}',size=9,col=muted)
 def block(y,head,body):
     txt(M,y,head,'Bold',13);return para(body,M,y+21,WIDTH,11,15.5)
 def cell_img(path,x,y,w,h): c.drawImage(str(path),x,H-y-h,width=w,height=h,mask='auto',preserveAspectRatio=True,anchor='c')
@@ -52,6 +53,9 @@ for tit,body in [
  ('An alert the operator can verify','Flag entries between 20:00 and 06:00 IST and moving vehicles sharing the marked walkway with a person. Attach the prior observation, triggering frame and recommended check.'),
  ('Searchable evidence after the patrol','Index every original image by patrol, time and visible object. Allow the operator to open the image, inspect the pose decision, and replay from that moment.')]:
     y=block(y,tit,body)+19
+txt(M,755,'Live demo', 'Bold',10,green)
+txt(M+64,755,DEMO,size=10,col=green)
+c.linkURL(DEMO,(M,H-771,M+290,H-751),relative=0)
 c.showPage()
 page(2,'SYSTEM DESIGN','From pixels to a yard event',
      'Each of the seven patrols contains 13 frames, captured once per second from 22:00:00 through 22:00:12 IST. The patrol identifier keeps recordings with the same timestamps separate.')
@@ -94,10 +98,10 @@ page(4,'PROCESS, LIMITS AND NEXT STEPS','What the evidence supports',
      'These controlled tests isolate camera motion and packet timing. The results measure event logic under known simulation conditions.')
 y=203
 for title,body in [
- ('How the prototype was directed','The project began by interpreting the hiring brief and comparing several patrol ideas. The selected question was whether apparent vehicle movement represented a genuine entry. The first local check compared a screen-centre rule with a property-coordinate rule. The next request specifically added delayed telemetry, an interactive dashboard and this report.'),
+ ('How the prototype was directed','The project began by interpreting the hiring brief and comparing several patrol ideas. The selected question was whether apparent vehicle movement represented a genuine entry. The first local check compared a screen-centre rule with a property-coordinate rule. The next iterations added delayed telemetry, an interactive dashboard, and questions about uploaded footage.'),
  ('How AI was used','OpenAI Codex proposed the simulation, generated the frames and rule implementation, built the replay and tests, and drafted this report from test outputs. The browser applies deterministic event rules. The investigator routes free-text questions with a pretrained semantic encoder, then retrieves supporting observations. It requires no hosted inference service.'),
  ('What was checked','Rules were exercised on a parked truck, a genuine entry, an exit, a boundary pause, two entries in one patrol, an occupied walkway, and a camera following a truck. Additional checks cover the three-second deadline and both boundaries of the after-hours rule. Browser checks exercise playback, evidence links, archive filters, delayed decisions and mobile layout.'),
- ('Limits and scaling','The detector recognizes an exact marker palette. There is one identifiable truck, a flat yard, known pixel scale, steady altitude and heading, and synchronized capture clocks. Delay is constant within a replay. Next tests would vary jitter and packet loss, then use annotated real clips to evaluate detection, calibration and multi-object tracking separately.'),
+ ('Limits and scaling','The simulated detector recognizes an exact marker palette. The benchmark assumes one identifiable truck, a flat yard, known pixel scale, steady altitude and heading, and synchronized capture clocks. Delay is constant within a replay. Next tests would vary jitter and packet loss, then use annotated real clips to evaluate detection, calibration and multi-object tracking separately.'),
  ('Scalability','For 24/7 RTSP and multi-drone fleets, ingest per drone, partition by patrol and index by capture time and object. Use hot storage for recent frames and tier older media into object storage. Expire unmatched frames after a bounded wait. A production alert needs a stable event ID for retries and a health alarm when verified coverage falls. The browser benchmark covers seven small recordings.')]:
     y=block(y,title,body)+14
 if y>780: print('Review last page depth',y)
@@ -131,4 +135,36 @@ for title,body in [
  ('Implementation and evaluation','MinishLab potion-base-2M (MIT) runs locally with quantized token embeddings. The model selects a query intent. Code applies time filters and constructs answers from records, preserving frame references. Controlled identity variants, paraphrases, time windows, unsupported attributes and YOLO observations are exercised in automated tests.'),
  ('Scope','Day evidence cards reconstruct synthetic text observations. Benchmark and real-clip cards display the original sampled images. The investigator supports a bounded set of patrol questions; it can misinterpret unfamiliar phrasing. These identity tests do not establish real-video vehicle re-identification performance.')]:
     y=block(y,title,body)+12
-c.showPage();c.save()
+c.showPage()
+
+page(7,'UPLOAD AND EVIDENCE','Ask about your own video',
+     'An operator can review a short recording and jump directly from an answer to the frame that supports it.')
+for j,(title,desc) in enumerate([
+    ('Local clip','MP4 or WebM'),('Sample','1 frame per second'),
+    ('YOLOv10n','Class, box and score'),('Investigator','Answer + cited frames')
+]):
+    x=M+j*130
+    rect(x,195,120,46,soft)
+    txt(x+8,202,title,'Bold',11)
+    txt(x+8,220,desc,size=9,col=muted)
+    if j<3:txt(x+121,207,'›','Bold',14,green)
+
+rect(M,254,WIDTH,63,'#183633')
+txt(M+12,264,'“Was a person visible at 00:00:07?”','Bold',13,'#ffffff')
+para('The live app reported a person detection in one frame at 00:00:07 and cited Upload · F008.',M+12,285,WIDTH-24,10.5,14,'#e8f7eb')
+
+cell_img(HERE/'report-evidence-upload.png',M,326,WIDTH,204)
+cap='Evidence from the live Investigator at 00:00:07. Boxes show YOLO detections. Source clip by Amada44, CC BY-SA 3.0.'
+para(cap,M,539,WIDTH,9.5,12.5,muted)
+pedestrian=next(meta for meta in sources if meta['id']=='people')
+c.linkURL(pedestrian['licenseUrl'],(M,H-565,M+WIDTH,H-537),relative=0)
+
+y=575
+for title,body in [
+    ('How the answer is grounded','Choose Upload video, analyze the clip, then select Ask the Investigator. The browser runs YOLOv10n through ONNX Runtime Web. The Investigator filters detections by object class and clip-relative time, then links the matched frames. Open a citation to see the image, boxes and confidence scores.'),
+    ('What the live test established','The pedestrian clip yielded 16 sampled frames with at least one target prediction in each. The check at 00:00:07 returned one cited frame. Asking about a time beyond the clip returned no samples. Analysis stays in the browser and covers up to the first minute. These checks establish evidence retrieval. Crossing and identity claims require additional data.'),
+]:
+    y=block(y,title,body)+12
+if y>H-48:raise ValueError('Upload evidence content reaches the footer')
+c.showPage()
+c.save()
