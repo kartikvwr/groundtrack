@@ -1,0 +1,119 @@
+[
+  {
+    "frame": "000.png",
+    "timestamp": "2026-12-09T22:00:00+05:30",
+    "camera_x_m": -6,
+    "camera_y_m": 0,
+    "altitude_m": 20,
+    "heading_deg": 0,
+    "pixels_per_metre": 8
+  },
+  {
+    "frame": "001.png",
+    "timestamp": "2026-12-09T22:00:01+05:30",
+    "camera_x_m": -5,
+    "camera_y_m": 0,
+    "altitude_m": 20,
+    "heading_deg": 0,
+    "pixels_per_metre": 8
+  },
+  {
+    "frame": "002.png",
+    "timestamp": "2026-12-09T22:00:02+05:30",
+    "camera_x_m": -4,
+    "camera_y_m": 0,
+    "altitude_m": 20,
+    "heading_deg": 0,
+    "pixels_per_metre": 8
+  },
+  {
+    "frame": "003.png",
+    "timestamp": "2026-12-09T22:00:03+05:30",
+    "camera_x_m": -3,
+    "camera_y_m": 0,
+    "altitude_m": 20,
+    "heading_deg": 0,
+    "pixels_per_metre": 8
+  },
+  {
+    "frame": "004.png",
+    "timestamp": "2026-12-09T22:00:04+05:30",
+    "camera_x_m": -2,
+    "camera_y_m": 0,
+    "altitude_m": 20,
+    "heading_deg": 0,
+    "pixels_per_metre": 8
+  },
+  {
+    "frame": "005.png",
+    "timestamp": "2026-12-09T22:00:05+05:30",
+    "camera_x_m": -1,
+    "camera_y_m": 0,
+    "altitude_m": 20,
+    "heading_deg": 0,
+    "pixels_per_metre": 8
+  },
+  {
+    "frame": "006.png",
+    "timestamp": "2026-12-09T22:00:06+05:30",
+    "camera_x_m": 0,
+    "camera_y_m": 0,
+    "altitude_m": 20,
+    "heading_deg": 0,
+    "pixels_per_metre": 8
+  },
+  {
+    "frame": "007.png",
+    "timestamp": "2026-12-09T22:00:07+05:30",
+    "camera_x_m": 1,
+    "camera_y_m": 0,
+    "altitude_m": 20,
+    "heading_deg": 0,
+    "pixels_per_metre": 8
+  },
+  {
+    "frame": "008.png",
+    "timestamp": "2026-12-09T22:00:08+05:30",
+    "camera_x_m": 2,
+    "camera_y_m": 0,
+    "altitude_m": 20,
+    "heading_deg": 0,
+    "pixels_per_metre": 8
+  },
+  {
+    "frame": "009.png",
+    "timestamp": "2026-12-09T22:00:09+05:30",
+    "camera_x_m": 3,
+    "camera_y_m": 0,
+    "altitude_m": 20,
+    "heading_deg": 0,
+    "pixels_per_metre": 8
+  },
+  {
+    "frame": "010.png",
+    "timestamp": "2026-12-09T22:00:10+05:30",
+    "camera_x_m": 4,
+    "camera_y_m": 0,
+    "altitude_m": 20,
+    "heading_deg": 0,
+    "pixels_per_metre": 8
+  },
+  {
+    "frame": "011.png",
+    "timestamp": "2026-12-09T22:00:11+05:30",
+    "camera_x_m": 5,
+    "camera_y_m": 0,
+    "altitude_m": 20,
+    "heading_deg": 0,
+    "pixels_per_metre": 8
+  },
+  {
+    "frame": "012.png",
+    "timestamp": "2026-12-09T22:00:12+05:30",
+    "camera_x_m": 6,
+    "camera_y_m": 0,
+    "altitude_m": 20,
+    "heading_deg": 0,
+    "pixels_per_metre": 8
+  }
+]

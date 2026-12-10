@@ -1,0 +1,44 @@
+[
+  {
+    "run": "p01",
+    "description": "Parked truck, moving camera",
+    "entries": 0,
+    "walkway_alerts": 0
+  },
+  {
+    "run": "p02",
+    "description": "Truck enters, fixed camera",
+    "entries": 1,
+    "walkway_alerts": 0
+  },
+  {
+    "run": "p03",
+    "description": "Truck exits",
+    "entries": 0,
+    "walkway_alerts": 0
+  },
+  {
+    "run": "p04",
+    "description": "Truck pauses on the boundary",
+    "entries": 1,
+    "walkway_alerts": 0
+  },
+  {
+    "run": "p05",
+    "description": "Two entries and one exit",
+    "entries": 2,
+    "walkway_alerts": 0
+  },
+  {
+    "run": "p06",
+    "description": "Truck and pedestrian in marked walkway",
+    "entries": 1,
+    "walkway_alerts": 1
+  },
+  {
+    "run": "p07",
+    "description": "Truck enters while camera follows",
+    "entries": 1,
+    "walkway_alerts": 0
+  }
+]
