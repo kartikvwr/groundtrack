@@ -27,5 +27,26 @@ for (const [hour,expectedAlert] of [['05',true],['06',false],['19',false],['20',
 }
 assert.equal(Engine.run(patrols[1].frames,3).rows.filter(r=>r.verified).length,13);
 assert.equal(records[0].patrolsCorrect,5);
+// Two-dimensional positions in metres. The fixture camera is fixed over the origin.
+const probe = points => points.map((point,i)=>({
+  timestamp:new Date(Date.UTC(2026,11,9,16,30,i)).toISOString(),
+  camera_x_m:0, camera_y_m:0, pixels_per_metre:8,
+  obs:{truck:point && point.map(m=>m*8)}
+}));
+function crossings(points){
+  return Engine.run(probe(points),0).events.map(event=>event.type);
+}
+assert.deepEqual(crossings([[-1,5],[1,0]]),[],"diagonal cuts the fence outside the gate");
+assert.deepEqual(crossings([[1,0],[-1,5]]),[]);
+assert.deepEqual(crossings([[-3,-2],[1,3]]),["entry"],"intersection inside even though endpoint is outside");
+assert.deepEqual(crossings([[1,3],[-3,-2]]),["exit"]);
+assert.deepEqual(crossings([[-1,2],[1,2]]),["entry"],"edge of opening is included");
+assert.deepEqual(crossings([[-1,0],[0,0],[0,0],[1,0]]),["entry"]);
+assert.deepEqual(crossings([[-1,0],[0,3],[1,0]]),[]);
+assert.deepEqual(crossings([[-1,0],[0,0],[-1,0]]),[]);
+assert.deepEqual(crossings([[-1,0],[.08,0],[-.05,0],[.1,0],[1,0]]),["entry"]);
+assert.deepEqual(crossings([[-1,0],null,[1,0]]),[]);
+const gap=probe([[-1,0],null,[1,0]]).filter(f=>f.obs.truck);
+assert.equal(Engine.run(gap,0).events.length,0);
 require('fs').writeFileSync(__dirname+'/results.json',JSON.stringify(records,null,2));
 console.table(records.map(({delay,policy,patrolsCorrect,matched,confirmed,entryTotal,walkwayTotal,decisions})=>({delay,policy,patrolsCorrect,matched,confirmed,entryTotal,walkwayTotal,decisions:decisions.join(',')})));

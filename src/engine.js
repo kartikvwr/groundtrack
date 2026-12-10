@@ -22,13 +22,16 @@ const Engine = (() => {
                      packet.camera_y_m + point[1]/packet.pixels_per_metre];
   }
   const walkway = p => p && p[0] >= 4 && p[0] <= 8 && Math.abs(p[1]) <= 2;
+  // The benchmark records one sample per second at eight pixels per metre.
+  const sideTolerance = 0.125;
   function run(frames, delay, policy = "aligned") {
+    if (!frames.length) return {rows:[],events:[],end:0};
     const start = Date.parse(frames[0].timestamp);
     const capture = f => (Date.parse(f.timestamp) - start)/1000;
     const queue = frames.map(f => ({packet:f, arrival:capture(f)+delay}));
     const byTime = new Map(queue.map(item => [item.packet.timestamp,item]));
     const events = [], rows = [];
-    let previous = null, lastSide = null, hazard = false, available = -1;
+    let previous = null, lastSide = null, crossedOpening = false, hazard = false, available = -1;
     for (const f of frames) {
       const t = capture(f);
       while (available+1 < queue.length && queue[available+1].arrival <= t) available++;
@@ -51,10 +54,27 @@ const Engine = (() => {
       }
       if (vehicle) {
         const side = Math.sign(vehicle[0]);
-        if (side && lastSide && side !== lastSide.side && Math.abs(vehicle[1]) <= 2) {
-          emit(side > 0 ? "entry" : "exit", lastSide.i);
+        const contiguous = previous?.vehicle && t > previous.t && t - previous.t <= 1;
+        if (!contiguous) {
+          lastSide = null;
+          crossedOpening = false;
+        } else {
+          const [x0,y0] = previous.vehicle, [x1,y1] = vehicle;
+          if (x1 === 0) {
+            // An on-line pause is usable only while every contact stays in the opening.
+            crossedOpening = Math.abs(y1) <= 2 && (x0 !== 0 || crossedOpening);
+          } else if (x0 * x1 < 0) {
+            const yAtGate = y0 + (y1-y0) * (-x0 / (x1-x0));
+            crossedOpening = Math.abs(yAtGate) <= 2;
+          }
         }
-        if (side) lastSide = {side,i:row.i};
+        if (Math.abs(vehicle[0]) > sideTolerance) {
+          if (lastSide && side !== lastSide.side && crossedOpening) {
+            emit(side > 0 ? "entry" : "exit", lastSide.i);
+          }
+          lastSide = {side,i:row.i};
+          crossedOpening = false;
+        }
         const moving = previous?.vehicle && Math.hypot(vehicle[0]-previous.vehicle[0],vehicle[1]-previous.vehicle[1]) > 0.25;
         const now = Boolean(moving && walkway(vehicle) && walkway(pedestrian));
         if (now && !hazard) emit("walkway",previous.i);

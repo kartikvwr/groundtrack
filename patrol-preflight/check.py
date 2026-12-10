@@ -2,6 +2,7 @@
 import json
 import sqlite3
 from pathlib import Path
+from datetime import datetime
 
 import numpy as np
 from PIL import Image
@@ -26,6 +27,8 @@ def on_walkway(position):
 
 def analyze(directory, db):
     previous_screen = previous_world = None
+    last_side = previous_position = previous_time = None
+    crossed_opening = False
     entries = baseline = alerts = 0
     active = False
     for packet in json.loads((directory / "telemetry.json").read_text()):
@@ -37,13 +40,31 @@ def analyze(directory, db):
                    (directory.name, packet["frame"], packet["timestamp"], truck is not None, person is not None))
         if truck is None:
             previous_screen = previous_world = None
+            last_side = previous_position = previous_time = None
+            crossed_opening = False
             active = False
             continue
         screen, world, y = truck
         if previous_screen is not None and previous_screen <= 0 < screen:
             baseline += 1
-        if previous_world is not None and previous_world <= 0 < world and abs(y) <= 2:
-            entries += 1
+        capture = datetime.fromisoformat(packet["timestamp"])
+        if previous_position is None or not 0 < (capture - previous_time).total_seconds() <= 1:
+            last_side = None
+            crossed_opening = False
+        else:
+            x0, y0 = previous_position
+            if world == 0:
+                crossed_opening = abs(y) <= 2 and (x0 != 0 or crossed_opening)
+            elif x0 * world < 0:
+                y_at_gate = y0 + (y - y0) * (-x0 / (world - x0))
+                crossed_opening = abs(y_at_gate) <= 2
+        if abs(world) > 0.125:
+            side = 1 if world > 0 else -1
+            if last_side == -1 and side == 1 and crossed_opening:
+                entries += 1
+            last_side = side
+            crossed_opening = False
+        previous_position, previous_time = (world, y), capture
         moving = previous_world is not None and abs(world - previous_world) > 0.25
         hazard = moving and on_walkway(truck) and on_walkway(person)
         if hazard and not active:
