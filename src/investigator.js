@@ -1,0 +1,165 @@
+"use strict";
+const Investigator = (() => {
+  const examples = {
+    identity:["Did the same blue truck enter twice?","Could these be two different vehicles?","Was the afternoon pickup the one from this morning?","Was it a repeat visitor or a lookalike?"],
+    entries:["How many vehicles entered the gate?","When were the truck arrivals?","Show me every inbound crossing","How many visits did the pickup make?"],
+    exits:["When did the truck leave?","When did vehicles exit the property?","Show outbound crossings and departures"],
+    last:["Where was the vehicle last seen?","What is the latest known location of the pickup?","Last recorded sighting before the second arrival"],
+    dwell:["How long did that person stay near the gate?","Why was the midnight loitering alert raised?","Someone was hanging around the entrance for how long?"],
+    alerts:["Which alerts fired and why?","What should the security operator review?","Show the safety warnings"],
+    objects:["Which objects were visible?","What did the camera see?","Did the detector see a person or a car?","Which samples contain pedestrians?"],
+    timeline:["Summarize what happened during this patrol","Give me a shift handover","What happened between these times?"],
+    unsupported:["What is the weather forecast?","Tell me a joke","What is the owner's identity and why did they come here?","Who is driving and what is their address?"]
+  };
+  function languageModel(model){
+    const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+    const weights=new Int8Array(decode(model.weights).buffer),scales=new Float32Array(decode(model.scale).buffer);
+    const vocab=new Map(model.vocab.map((v,i)=>[v,i])),dim=model.dim;
+    function embed(text){
+      const vec=new Float32Array(dim);
+      for(const w of text.toLowerCase().normalize("NFD").replace(/\p{M}/gu,"").match(/[a-z0-9]+|[^\w\s]/g)||[]){
+        let start=0,ids=[];
+        while(start<w.length){
+          let end=w.length,id;
+          for(;end>start;end--){id=vocab.get((start?"##":"")+w.slice(start,end));if(id!==undefined)break;}
+          if(end===start){ids=[];break;}
+          ids.push(id);start=end;
+        }
+        for(const id of ids)for(let j=0;j<dim;j++)vec[j]+=weights[id*dim+j]*scales[id];
+      }
+      const norm=Math.hypot(...vec)||1;return vec.map(x=>x/norm);
+    }
+    const anchors=Object.entries(examples).flatMap(([intent,items])=>items.map(q=>[intent,embed(q)]));
+    return q=>{
+      const v=embed(q);let best=-1,action="unsupported";
+      for(const [intent,a] of anchors){
+        const score=a.reduce((sum,value,i)=>sum+value*v[i],0);
+        if(score>best){best=score;action=intent;}
+      }
+      return best>=0.59?action:"unsupported";
+    };
+  }
+  const displayTime=f=>f.time;
+  function dayCase(day,variant){
+    const frames=day.map(f=>{
+      const objects=f.objects.map(o=>{
+        const split=f.second>=12*3600;
+        const id=o.kind!=="truck"?o.track:variant==="unlinked"?(split?"visit-B":"visit-A"):variant==="different"&&split?"T42":o.track;
+        return {...o,track:id,stable:variant==="unlinked"&&o.kind==="truck"?null:id,x:f.camera_x_m+o.offset_m};
+      });
+      return {...f,objects,id:f.frame,time:f.time.slice(11,19),originalTime:f.time};
+    });
+    const events=[];
+    for(const e of dayEvents(frames.map(f=>({...f,time:f.originalTime})))){
+      const i=frames.findIndex(f=>f.id===e.frame),f=frames[i];
+      const type=e.type==="Dwell alert"?"dwell":e.type==="Vehicle exit"?"exit":"entry";
+      events.push({type,frame:f,evidence:type==="dwell"?frames.slice(i-6,i+1):[frames[i-1],f],alert:type==="dwell"});
+    }
+    return {kind:"day",frames,events};
+  }
+  function benchmark(p,run){
+    const frames=p.frames.map((f,i)=>({id:p.id+"·F"+String(i+1).padStart(3,"0"),time:f.timestamp.slice(11,19),second:22*3600+i,
+      objects:[...(f.obs.truck?[{kind:"truck",description:"Blue truck",x:run.rows[i].vehicle?.[0]}]:[]),...(f.obs.person?[{kind:"person"}]:[])],
+      zone:"Service yard",src:f.src,camera_x_m:f.camera_x_m,altitude_m:f.altitude_m}));
+    const events=run.events.map(e=>({type:e.type,frame:frames[e.i],evidence:[frames[e.prior],frames[e.i]],alert:e.alert}));
+    return {kind:"benchmark",frames,events};
+  }
+  function realClip(clip,results){
+    const frames=clip.frames.map((f,i)=>({id:clip.id+"·"+String(i).padStart(2,"0"),time:"+"+i+" s",second:i,zone:"Street recording",src:f.src,
+      objects:results.baseline[i].map(b=>({kind:b.label,score:b.score,box:b.box})),selected:results.selected.includes(i)}));
+    return {kind:"clip",frames,events:[]};
+  }
+  function scopeTime(q){
+    const ts=[...q.matchAll(/\b(\d{1,2})(?::(\d{2})(?::(\d{2}))?\s*(am|pm)?|\s*(am|pm))\b/gi)].map(m=>{
+      const ap=m[4]||m[5];return (ap?(+m[1]%12)+(ap==="pm"?12:0):+m[1])*3600+(+m[2]||0)*60+(+m[3]||0);
+    });
+    if(!ts.length)return [0,86400];
+    if(ts.length>1)return [ts[0],ts[1]+59];
+    if(/before|earlier than|prior to/.test(q))return [0,ts[0]-1];
+    if(/after|later than/.test(q))return [ts[0]+1,86400];
+    return [ts[0],ts[0]+(/\d:\d\d:\d\d/.test(q)?0:59)];
+  }
+  function answer(input,db,route){
+    const q=input.trim().toLowerCase(),{frames,events}=db;
+    const result=(status,title,body,refs=[])=>({status,title,body,refs:[...new Set(refs)]});
+    const unknown=(why,refs=[])=>result("Insufficient evidence","That detail is unverified.",why,refs);
+    if(!q)return unknown("Enter a question about the selected record.");
+    let [lo,hi]=scopeTime(q);
+    if(db.kind==="clip"){
+      const offset=q.match(/\b(?:at|second|sample)\s*\+?(\d{1,2})\s*(?:seconds?|s)?\b/);
+      if(offset && !q.includes(":"))lo=hi=+offset[1];
+    }
+    const ordinal=q.match(/before (?:its |the )?(first|second|last) (?:entry|arrival|visit)/);
+    if(ordinal){const ent=events.filter(e=>e.type==="entry");const target=ordinal[1]==="last"?ent.at(-1):ent[ordinal[1]==="first"?0:1];if(target)hi=Math.min(hi,target.frame.second-1);}
+    const ff=frames.filter(f=>f.second>=lo&&f.second<=hi),ee=events.filter(e=>ff.includes(e.frame));
+    const explicit=q.match(/\b[dD]\d{3}\b/i);
+    if(explicit){
+      const f=ff.find(f=>f.id.toLowerCase()===explicit[0]);if(!f)return unknown("That frame is outside this record or time window.");
+      return result("Frame record",f.id+" · "+f.time,f.zone+". "+(f.objects.map(o=>o.description||o.kind).join(", ")||"No object recorded")+".",[f]);
+    }
+    if(!ff.length)return unknown("There are no sampled frames in that time window.");
+    if(/license plate|number plate|registration|driver|owns?|belong|licen[cs]e|phone|name of|plate|brand of|steal|stole|stolen|weapon|armed|thief|criminal|intent|owner|who (is|was)|address|speed|how fast|weather|tomorrow|yesterday|\b(?:red|green|white|black|yellow|silver) (?:car|vehicle|truck|pickup)/.test(q))
+      return unknown("The selected record does not establish that attribute. You can inspect its recorded observations.",ff.filter(f=>f.objects.length).slice(0,2));
+    function entriesInWindow(){return ee.filter(e=>e.type==="entry");}
+    let intent=route(q);
+    const asksPeople=/\b(person|people|pedestrians?|someone|anyone)\b/.test(q);
+    const asksCount=/how many|number of|count of/.test(q);
+    const uniqueTrucks=asksCount && /trucks|vehicles|pickups/.test(q) && !/enter|entry|entries|cross|arriv|exit|leave|departure|visit/.test(q);
+    if(uniqueTrucks && db.kind==="day" && entriesInWindow().length>=2)intent="identity";
+    else if(/\b(same|different|identical|lookalike|identity|identif(?:y|ied)|one truck|two trucks|same one)\b/.test(q)&&/truck|vehicle|pickup|visit|same one|they|these|both|identit/.test(q))intent="identity";
+    else if(/last seen|last known|last sight|last spotted|where was|where did/.test(q))intent="last";
+    else if(/loiter|dwell|hang(?:ing)? around|lingered/.test(q))intent="dwell";
+    else if(/\b(exits?|exited|left|leave|departures?|outbound)\b/.test(q))intent="exits";
+    else if(/\b(entries|entered|arriv(?:e|ed|als?)|visits|inbound)\b/.test(q))intent="entries";
+    else if(/alert|warning|alarms?/.test(q))intent="alerts";
+    else if(/\bobjects?\b|yolo|samples? contain/.test(q))intent="objects";
+    else if(/what happened|what (?:did|was|were).*(?:doing| do\b)|summary|handover/.test(q))intent="timeline";
+    if((intent==="entries"||intent==="exits")&&asksPeople)
+      return unknown("Gate-crossing events in this record track vehicles. Person sightings alone cannot establish a pedestrian crossing.",ff.filter(f=>f.objects.some(o=>o.kind==="person")));
+    if(db.kind==="clip" && /\b(blue|ford|pickup|f-?150)\b/.test(q))
+      return unknown("The detector supplies vehicle categories without verified colour, make, model or cross-visit identity.",ff.filter(f=>f.objects.length).slice(0,3));
+    const entries=ee.filter(e=>e.type==="entry"),exits=ee.filter(e=>e.type==="exit");
+    const proofs=ev=>ev.flatMap(e=>e.evidence);
+    if(intent==="identity"){
+      if(entries.length<2)return unknown("Comparing identities across visits requires at least two documented entries in this time window.",entries.length?proofs(entries):ff.filter(f=>f.objects.length).slice(0,3));
+      const ids=entries.map(e=>e.frame.objects.find(o=>o.kind==="truck")?.stable);
+      const times=entries.map(e=>e.frame.time.slice(0,5)).join(" and ");
+      if(ids.some(x=>!x))return result("Identity unresolved","Two entries. Identity unresolved.","The crossings at "+times+" are documented. The records have no persistent identifier linking the visits. Two blue trucks could look alike.",proofs(entries));
+      const same=new Set(ids).size===1;
+      return result("Simulator identity",same?"The same truck entered twice.":"Two different trucks entered.",times+" · "+(same?"Both visits carry persistent simulator ID "+ids[0]+".":"The simulator supplies distinct persistent IDs "+[...new Set(ids)].join(" and ")+".")+" Colour alone cannot establish identity.",proofs(entries));
+    }
+    if(intent==="entries"||intent==="exits"){
+      if(db.kind==="clip")return unknown("These street samples have object detections and no calibrated property gate. They cannot verify a property crossing.",ff.filter(f=>f.objects.length).slice(0,3));
+      const ev=intent==="entries"?entries:exits,word=intent==="entries"?"entry":"exit";
+      return result("Event count",ev.length+" recorded "+(ev.length===1?word:intent==="entries"?"entries":"exits")+".",ev.length?"Ground positions straddle the gate at "+ev.map(e=>e.frame.time).join(", ")+" IST.":"No qualifying crossing is recorded in the selected samples.",ev.length?proofs(ev):ff);
+    }
+    if(intent==="last"){
+      const kind=/person|pedestrian/.test(q)?"person":db.kind==="clip"&&/car/.test(q)?"car":"truck";
+      const f=ff.filter(f=>f.objects.some(o=>o.kind===kind)).at(-1);
+      if(!f)return unknown("No matching "+kind+" sighting in this window.",ff);
+      const o=f.objects.find(o=>o.kind===kind);
+      return result("Last sighting",f.zone+" · "+f.time,(o.description||kind)+(o.track?" ("+o.track+")":"")+" was recorded here"+(o.x!=null?", "+Math.abs(o.x)+" m "+(o.x<0?"outside":"inside")+" the gate":"")+".",[f]);
+    }
+    if(intent==="dwell"||intent==="alerts"||intent==="timeline"){
+      if(db.kind==="clip"&&intent!=="timeline")return unknown("YOLO detects objects in individual frames. This recording has no persistent person identity, dwell rule or calibrated gate.",ff.filter(f=>f.objects.length).slice(0,3));
+      if(db.kind!=="clip"){
+        const relevant=ee.filter(e=>(intent==="timeline"|| (intent==="dwell"?e.type==="dwell":e.alert)) &&
+          (!/walkway/.test(q)||e.type==="walkway") && (!/truck|vehicle|pickup/.test(q)||e.type!=="dwell"));
+        if(!relevant.length)return result("Record review","No matching event recorded.","This conclusion covers only the available observations in the selected window.",ff);
+        const desc=e=>({dwell:"60-second gate dwell",entry:"gate entry",exit:"gate exit",walkway:"occupied pedestrian walkway"}[e.type]+" at "+e.frame.time);
+        return result("Event evidence",intent==="dwell"?"One minute at the gate.":relevant.length+" recorded "+(relevant.length===1?"event.":"events."),relevant.map(desc).join(" · ")+(relevant.some(e=>e.type==="dwell")?". The same person track was observed every ten seconds.":"."),proofs(relevant));
+      }
+      intent="objects";
+    }
+    if(intent==="objects"){
+      const terms={person:/people|person|pedestrian/,truck:/truck|pickup|f-?150/,car:/\bcars?\b/,bus:/\bbus\b/};
+      const requested=Object.keys(terms).filter(k=>terms[k].test(q));
+      const found=ff.filter(f=>f.objects.some(o=>!requested.length||requested.includes(o.kind)));
+      const kinds=[...new Set(found.flatMap(f=>f.objects.map(o=>o.kind)).filter(k=>!requested.length||requested.includes(k)))];
+      return result(db.kind==="clip"?"YOLO frame evidence":"Observed objects",found.length+" matching "+(found.length===1?"frame.":"frames."),kinds.length?"Recorded categories: "+kinds.join(", ")+". These are sightings across frames; unique individuals cannot be counted from this total.":"No matching object is recorded in these samples.",found.length?found:ff);
+    }
+    return unknown("Ask about entries, exits, vehicle identity, dwell, visible objects, time windows or a last sighting in this record.");
+  }
+  return {languageModel,dayCase,benchmark,realClip,answer};
+})();
+if(typeof module!=="undefined"&&module.exports)module.exports=Investigator;
