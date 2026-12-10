@@ -94,6 +94,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 #visitTimes button:hover span{text-decoration:underline;text-underline-offset:3px}
 @media(max-width:680px){.ivHeading label{width:100%;flex-wrap:nowrap}.ivHeading select{min-width:0;flex:1;width:0}#visitTimes{margin-top:12px;padding-top:8px}}
 @media(max-width:380px){#patrol .transport{flex-wrap:wrap}#clockText{margin-left:auto}}
+
+#investigate[data-uploaded] .ivHeading label{width:min(100%,330px)}
+#investigate[data-uploaded] .questionPanel{margin:0 0 14px}
+#investigate[data-uploaded] .findingTag{margin-bottom:0}
+#investigate[data-uploaded] #ivBody{white-space:pre-line}
+@media(max-width:680px){#investigate[data-uploaded] .ivHeading label{width:100%}}
 .uploadToolbar{align-items:end}
 .uploadToolbar label{min-width:0}
 .uploadToolbar input{max-width:100%;font-size:14px}
@@ -182,6 +188,7 @@ SOFTWARE.
   <div class="toolbar uploadToolbar">
     <label>Video file<input id="uploadFile" type="file" accept="video/mp4,video/webm,.mp4,.webm"></label>
     <button id="uploadRun" class="primary" type="button" disabled>Analyze clip</button>
+    <button id="uploadAsk" class="primary" type="button" hidden>Ask the Investigator</button>
     <button id="uploadStop" class="rowBtn" type="button" hidden>Stop analysis</button>
   </div>
   <p id="uploadStatus" class="uploadStatus" role="status">Choose a video to begin.</p>
@@ -444,7 +451,16 @@ const Investigator = (() => {
       return best>=0.59?action:"unsupported";
     };
   }
-  const displayTime=f=>f.time;
+  const clipTimestamp = second => new Date(second * 1000).toISOString().slice(11,19);
+  const objectTerms = {
+    person:/\b(people|persons?|pedestrians?|someone|anyone)\b/,
+    truck:/\btrucks?\b/,
+    car:/\bcars?\b/,
+    bicycle:/\b(bicycles?|cyclists?)\b/,
+    motorcycle:/\bmotorcycles?\b/,
+    bus:/\bbus(?:es)?\b/,
+    vehicle:/\bvehicles?\b/
+  };
   function dayCase(day,variant){
     const frames=day.map(f=>{
       const objects=f.objects.map(o=>{
@@ -474,6 +490,79 @@ const Investigator = (() => {
       objects:results.baseline[i].map(b=>({kind:b.label,score:b.score,box:b.box})),selected:results.selected.includes(i)}));
     return {kind:"clip",frames,events:[]};
   }
+  function uploadedClip({samples, stopped, limited}){
+    const frames = samples.map(({second,image,detections}) => ({
+      id:"Upload · F"+String(second+1).padStart(3,"0"),
+      time:clipTimestamp(second), second, relative:true, zone:"Uploaded video", src:image,
+      objects:detections.map(({label,score,box})=>({kind:label,score,box}))
+    }));
+    return {kind:"upload",frames,stopped,limited};
+  }
+
+  function uploadWindow(question){
+    const offset = String.raw`\+?\d{1,4}(?:\.\d+)?`;
+    const clock = String.raw`\d{1,3}:\d{2}(?::\d{2})?`;
+    const value = clock+"|"+offset;
+    const seconds = text => text.split(":").reduce((sum,part)=>sum*60+Number(part),0);
+    const range = question.match(new RegExp(String.raw`\b(?:between|from)\s+(?:seconds?\s+)?(${value})\s*(?:seconds?|s)?\s+(?:and|to|through)\s+(?:seconds?\s+)?(${value})\b`));
+    if(range)return [seconds(range[1]),seconds(range[2])];
+    const opening=question.match(/\bfirst (\d+) seconds?\b/);
+    if(opening)return [0,Number(opening[1])-1];
+    const point = question.match(new RegExp(String.raw`\b(before|after|at|seconds?|sample)\s+(?:seconds?\s+)?(${value})\b`));
+    if(point){
+      const time=seconds(point[2]);
+      if(point[1]==="before")return [0,Math.ceil(time)-1];
+      if(point[1]==="after")return [Math.floor(time)+1,Infinity];
+      return [time,time];
+    }
+    const exact = question.match(new RegExp(String.raw`\b(${clock})\b|\b(${offset})\s*(?:seconds?|s)\b`));
+    return exact ? [seconds(exact[1]||exact[2]),seconds(exact[1]||exact[2])] : [0,Infinity];
+  }
+
+  function answerUpload(question,db,route){
+    const [start,end] = uploadWindow(question);
+    const inWindow = db.frames.filter(frame=>frame.second>=start&&frame.second<=end);
+    const coverage = "Samples checked at 1 FPS from "+db.frames[0].time+" through "+db.frames.at(-1).time+
+      (db.stopped?" before analysis stopped.":db.limited?" within the first minute of the clip.":".");
+    const result = (status,title,body,refs=[]) => ({status,title,body:body+"\n"+coverage,refs});
+    if(!inWindow.length)return result("No sampled frames","No samples in that time window.","Use a timestamp within the analyzed portion, relative to the start of the video.");
+    if(/\b(same(?!\s+frame\b)|identity|identif\w*|track(?:ed|ing)?|unique|different|red|green|blue|black|white|yellow|silver|colour|color|model|ford|pickup|license|licence|plate|who|driver|owner|address|intent|armed|stolen|speed|how fast|loiter\w*|dwell|how long|gate|cross\w*|entered|left|exit\w*|alert\w*)\b/.test(question)){
+      return result("Insufficient evidence","That detail is unverified.","Uploaded clips provide per-frame detections of people and vehicles. Ask when something was seen or what was visible at a timestamp.");
+    }
+
+    const requested=Object.keys(objectTerms).filter(kind=>objectTerms[kind].test(question));
+    const observed=[...new Set(inWindow.flatMap(frame=>frame.objects.map(object=>object.kind)))];
+    const groups=requested.length?requested:observed;
+    const isSighting=/\b(when|what|visible|seen|sightings?|detect\w*|appear(?:ed|s)?|appearances?|spotted?|frames?|show|earliest|latest)\b/.test(question);
+    const isGeneric=/\b(objects?|yolo|detector|detections?|summary|summari[sz]e|video|clip)\b/.test(question)&&
+      (isSighting||["objects","timeline"].includes(route(question)));
+    if(!(requested.length||isGeneric||(/\bwhat (?:happened|did you (?:see|detect)|was (?:visible|detected)|objects? (?:appeared|showed up))\b/.test(question)&&Number.isFinite(end)))) {
+      return result("Unsupported question","Ask about what YOLO detected.","Try asking when a person appeared, when a truck was last seen, or what was visible at 00:00:07.");
+    }
+
+    const first=/\b(first(?! \d+ seconds?\b)|earliest)\b/.test(question);
+    const last=/\b(last|latest|most recent)\b/.test(question);
+    const simultaneous=requested.length>1&&/\b(together|both|same frame)\b/.test(question);
+    const matches=(frame,kind)=>frame.objects.some(object=>kind==="vehicle"?object.kind!=="person":object.kind===kind);
+    const candidates=simultaneous?inWindow.filter(frame=>requested.every(kind=>matches(frame,kind))):inWindow;
+    const refs=new Set();
+    const lines=groups.map(kind=>{
+      const sightings=candidates.filter(frame=>matches(frame,kind));
+      const matchesToCite=first?sightings.slice(0,1):last?sightings.slice(-1):sightings;
+      matchesToCite.forEach(frame=>refs.add(frame));
+      const label=kind[0].toUpperCase()+kind.slice(1);
+      if(!sightings.length)return label+" has no matching detection in the checked frames.";
+      if(first||last)return label+" "+(first?"first":"last")+" detected at "+matchesToCite[0].time+".";
+      const times=sightings.slice(0,5).map(frame=>frame.time).join(", ");
+      return label+" detected in "+sightings.length+" "+(sightings.length===1?"frame":"frames")+". "+times+
+        (sightings.length>5?" and "+(sightings.length-5)+" more in the evidence strip.":".");
+    });
+    if(!refs.size)return result("YOLO frame evidence","No matching detections.",lines.join("\n")||"YOLO recorded no supported detections in these samples.",inWindow);
+    const evidence=inWindow.filter(frame=>refs.has(frame));
+    const title=simultaneous?"Detected together.":first?"First sampled sightings.":last?"Last sampled sightings.":evidence.length+" matching "+(evidence.length===1?"frame.":"frames.");
+    return result("YOLO frame evidence",title,lines.join("\n"),evidence);
+  }
+
   function scopeTime(q){
     const ts=[...q.matchAll(/\b(\d{1,2})(?::(\d{2})(?::(\d{2}))?\s*(am|pm)?|\s*(am|pm))\b/gi)].map(m=>{
       const ap=m[4]||m[5];return (ap?(+m[1]%12)+(ap==="pm"?12:0):+m[1])*3600+(+m[2]||0)*60+(+m[3]||0);
@@ -489,6 +578,7 @@ const Investigator = (() => {
     const result=(status,title,body,refs=[])=>({status,title,body,refs:[...new Set(refs)]});
     const unknown=(why,refs=[])=>result("Insufficient evidence","That detail is unverified.",why,refs);
     if(!q)return unknown("Enter a question about the selected record.");
+    if(db.kind==="upload")return answerUpload(q,db,route);
     let [lo,hi]=scopeTime(q);
     if(db.kind==="clip"){
       const offset=q.match(/\b(?:at|second|sample)\s*\+?(\d{1,2})\s*(?:seconds?|s)?\b/);
@@ -565,7 +655,7 @@ const Investigator = (() => {
     }
     return unknown("Ask about entries, exits, vehicle identity, dwell, visible objects, time windows or a last sighting in this record.");
   }
-  return {languageModel,dayCase,benchmark,realClip,answer};
+  return {languageModel,dayCase,benchmark,realClip,uploadedClip,clipTimestamp,answer};
 })();
 if(typeof module!=="undefined"&&module.exports)module.exports=Investigator;
 </script><script>// Render the field record along its measured x-axis. Buildings and the road width
@@ -683,6 +773,9 @@ function drawYard(frame, detail = false) {
   const {clips,day}=JSON.parse($("fieldInputs").textContent),detections=JSON.parse($("yoloResults").textContent).clips;
   const route=Investigator.languageModel(JSON.parse($("languageModel").textContent));
   const sources=$("ivSource"), query=$("ivQuery");
+  const uploadSource="uploaded-video", uploadOption=new Option("",uploadSource);
+  let uploaded;
+  const frameTime=f=>f.time+(f.relative||f.time.startsWith("+")?"":" IST");
   function group(name,choices){
     const group=document.createElement("optgroup");group.label=name;
     choices.forEach(([id,title])=>group.append(new Option(title,id)));sources.append(group);
@@ -692,6 +785,7 @@ function drawYard(frame, detail = false) {
   group("Controlled patrols",patrols.map(p=>[p.id,p.name]));
   function database(){
     const key=sources.value,p=patrols.find(p=>p.id===key),c=clips.find(c=>c.id===key);
+    if(key===uploadSource)return uploaded;
     if(p)return Investigator.benchmark(p,Engine.run(p.frames,0));
     if(c)return Investigator.realClip(c,detections[key]);
     return Investigator.dayCase(day,key);
@@ -710,12 +804,13 @@ function drawYard(frame, detail = false) {
       if(!obj.box)continue;
       const [x,y,x2,y2]=obj.box,box=el("span",undefined,"recordBox");
       Object.assign(box.style,{left:x*100+"%",top:y*100+"%",width:(x2-x)*100+"%",height:(y2-y)*100+"%"});
-      box.title=obj.kind;media.append(box);
+      box.title=obj.kind+" · "+Math.round(obj.score*100)+"%";media.append(box);
     }
     return media;
   }
   function medium(f){
     if(!f.src)return "Simulated observation";
+    if(f.relative)return "Uploaded video frame";
     return f.zone==="Street recording"?"Recorded footage":"Simulated camera frame";
   }
   function inspect(f){
@@ -752,7 +847,7 @@ function drawYard(frame, detail = false) {
     $("atlasPosition").textContent=f?(focusIndex+1)+" / "+ordered.length:"0 / 0";
     $("atlasTitle").textContent=f?.src?medium(f):"Site reconstruction";
     $("atlasZone").textContent=f?.zone||"";
-    $("atlasTime").textContent=f?f.time+(f.time.startsWith("+")?"":" IST"):"No cited frames";
+    $("atlasTime").textContent=f?frameTime(f):"No cited frames";
     $("atlasFrame").textContent=f?f.id:"";
     if(!f){media.append(el("p","Ask about a recorded observation to open its frame.","atlasEmpty"));return;}
     media.append(visual(f));
@@ -772,7 +867,7 @@ function drawYard(frame, detail = false) {
       const button=el("button",undefined,"ivCard"),cap=el("div",undefined,"ivCaption");
       button.type="button";
       const thumb=el("div",undefined,"ivThumb");thumb.append(visual(f,true));
-      cap.append(el("span",f.id,"stripId"),el("strong",f.time+(f.time.startsWith("+")?"":" IST")),el("span",medium(f)+" · "+f.zone));button.append(thumb,cap);
+      cap.append(el("span",f.id,"stripId"),el("strong",frameTime(f)),el("span",f.relative?medium(f):medium(f)+" · "+f.zone));button.append(thumb,cap);
       button.onclick=()=>inspect(f);grid.append(button);
     }
     if(!refs.length)grid.append(el("p","No supporting frames to cite for this question.","empty"));
@@ -784,9 +879,16 @@ function drawYard(frame, detail = false) {
     $("ivStatus").textContent=result.status;$("ivTitle").textContent=result.title;$("ivBody").textContent=result.body;renderEvidence();
   }
   function suggestions(){
-    const kind=database().kind,examples=kind==="day"?["Did the same blue truck enter twice?","Why did the dwell alert fire?","Where was the truck last seen before its second entry?"]:
+    const kind=database().kind;
+    const checkingUpload=kind==="upload";
+    const form=$("ivForm").parentElement;
+    const panel=document.querySelector(".caseGrid");
+    panel.parentElement.insertBefore(form,checkingUpload?panel:panel.nextElementSibling);
+    $("investigate").toggleAttribute("data-uploaded",checkingUpload);
+    query.placeholder=checkingUpload?"Ask about detections or a clip timestamp":"Ask about a sighting, crossing or alert";
+    const examples=checkingUpload?["What did YOLO detect in this clip?","When did a person first appear?","When was a truck last seen?"]:kind==="day"?["Did the same blue truck enter twice?","Why did the dwell alert fire?","Where was the truck last seen before its second entry?"]:
       kind==="clip"?["Which objects did YOLO detect?","Which samples contain people?"]:["How many gate entries were recorded?","What alerts fired?"];
-    const shortLabels=kind==="day"?["Compare truck visits","Explain dwell alert","Find last sighting"]:kind==="clip"?["List detections","Find people"]:["Count entries","Review alerts"];
+    const shortLabels=checkingUpload?["List detections","First person","Last truck"]:kind==="day"?["Compare truck visits","Explain dwell alert","Find last sighting"]:kind==="clip"?["List detections","Find people"]:["Count entries","Review alerts"];
     $("ivExamples").replaceChildren(...examples.map((label,index)=>{const b=el("button",shortLabels[index]);b.title=label;b.type="button";b.onclick=()=>{query.value=label;run();};return b;}));
     return examples[0];
   }
@@ -795,8 +897,33 @@ function drawYard(frame, detail = false) {
   $("ivForm").onsubmit=e=>{e.preventDefault();run();};
   $("ivMore").onclick=()=>{expanded=!expanded;renderEvidence();};
   sources.value="unlinked";query.value=suggestions();run();
+  return {
+    setClip(clip){
+      if(clip){
+        uploaded=Investigator.uploadedClip(clip);
+        uploadOption.textContent="Upload · "+clip.filename;
+        sources.prepend(uploadOption);
+        return;
+      }
+      const wasSelected=sources.value===uploadSource;
+      uploaded=undefined;
+      uploadOption.remove();
+      if(wasSelected){
+        sources.value="unlinked";
+        sources.onchange();
+      }
+    },
+    openClip(){
+      if(!uploaded)return;
+      sources.value=uploadSource;
+      sources.onchange();
+      navigate("investigate");
+      window.scrollTo(0,0);
+      query.focus({preventScroll:true});
+    }
+  };
 }
-</script><script>function initUploadStudy() {
+</script><script>function initUploadStudy(investigator) {
   const fileInput = $("uploadFile"), run = $("uploadRun"), stop = $("uploadStop");
   const status = $("uploadStatus"), progress = $("uploadProgress"), filter = $("uploadFilter");
   const frame = $("uploadFrame"), rows = $("uploadRows");
@@ -808,7 +935,9 @@ function drawYard(frame, detail = false) {
   const evidence = frame.getContext("2d");
   let samples = [], selected, controller;
 
-  const timestamp = second => new Date(second * 1000).toISOString().slice(11,19);
+  const timestamp = Investigator.clipTimestamp;
+  const ask = $("uploadAsk");
+  ask.onclick = investigator.openClip;
   function summary(detections) {
     const counts = new Map();
     for (const {label} of detections) counts.set(label, (counts.get(label) || 0) + 1);
@@ -916,6 +1045,8 @@ function drawYard(frame, detail = false) {
   }
 
   function resetResults() {
+    ask.hidden = true;
+    investigator.setClip(null);
     selected = null;
     samples = [];
     rows.replaceChildren();
@@ -951,7 +1082,7 @@ function drawYard(frame, detail = false) {
     video.muted = true;
     video.playsInline = true;
     const url = URL.createObjectURL(file);
-    let worker;
+    let worker, completed=false;
     try {
       status.textContent = "Reading the video…";
       const loaded = waitForMedia(video,"loadeddata",signal);
@@ -995,12 +1126,17 @@ function drawYard(frame, detail = false) {
         $("uploadResults").hidden = false;
         progress.value = samples.length;
       }
+      completed = true;
       const detected = samples.filter(sample => sample.detections.length).length;
       status.textContent = count + " frames analyzed · " + detected + " with detections" + (video.duration>60 ? " · first 60 seconds sampled." : ".");
     } catch (error) {
       status.textContent = signal.aborted ? "Analysis stopped after " + samples.length + " frames." : "Analysis stopped. " + error.message;
     } finally {
       worker?.terminate();
+      if (samples.length) {
+        investigator.setClip({filename:file.name,samples,stopped:!completed,limited:video.duration>60});
+        ask.hidden = false;
+      }
       video.removeAttribute("src");
       video.load();
       URL.revokeObjectURL(url);
@@ -1133,7 +1269,7 @@ async function start(){
   for(const id of ["archiveRun","object","from","to"])$(id).oninput=renderArchive;
   $("close").onclick=()=>$("evidence").close();
   document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>navigate(b.dataset.view));
-  initFieldStudy();initUploadStudy();selectPatrol("p06",0);initInvestigator();navigate("investigate");$("loading").hidden=true;$("workspace").hidden=false;
+  initFieldStudy();selectPatrol("p06",0);initUploadStudy(initInvestigator());navigate("investigate");$("loading").hidden=true;$("workspace").hidden=false;
 }
 start().catch(e=>{$("loading").textContent="Could not decode the patrol images. Reload in a browser with Canvas support.";console.error(e);});
 </script></body></html>
