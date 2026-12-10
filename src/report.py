@@ -1,10 +1,12 @@
 from pathlib import Path
 import json
+from PIL import Image
 from reportlab.pdfgen import canvas
 from reportlab.lib.colors import HexColor
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.utils import ImageReader
 from reportlab.platypus import Paragraph
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
@@ -13,7 +15,7 @@ from xml.sax.saxutils import escape
 HERE=Path(__file__).resolve().parent
 OUT=HERE.parent/'dist/Groundtrack-report.pdf'
 DEMO='https://kartikvwr.github.io/groundtrack/'
-PAGE_COUNT=7
+PAGE_COUNT=9
 for n,f in [('Body','Arial.ttf'),('Bold','Arial Bold.ttf')]:
     pdfmetrics.registerFont(TTFont(n,'/System/Library/Fonts/Supplemental/'+f))
 W,H=A4; M=42; WIDTH=W-2*M
@@ -158,6 +160,10 @@ for caption, url in [
     width = pdfmetrics.stringWidth(caption,'Body',9.4)
     c.linkURL(url,(x,H-y-16,x+width,H-y-2),relative=0)
     x += width+18
+appendix_link = 'Component diagram (pp. 8–9)'
+appendix_x = W-M-pdfmetrics.stringWidth(appendix_link,'Bold',9.4)
+txt(appendix_x,y+3,appendix_link,'Bold',9.4,green)
+c.linkRect('', 'page-8', (appendix_x,H-y-18,W-M,H-y), relative=0, thickness=0)
 finish(y+20)
 
 page(3,'EXPERIMENT 1  /  CAMERA MOTION AND TIMING','What a late packet costs',
@@ -263,4 +269,27 @@ y = section(y,'What I would validate next, in order',
 y = section(y,'Scaling beyond a single browser',
     'For continuous RTSP feeds, partition ingestion and bounded pose joins by drone and patrol. Index capture time, class and event ID. Keep recent frames immediately available and move older media to object storage. Deduplicate retried alerts and monitor queue lag and coverage loss. Fleet throughput still requires load testing.')
 finish(y)
+with Image.open(HERE/'report-component-diagram.png') as diagram:
+    # Both crops include the vertical connectors around the split.
+    diagram_parts = (
+        (8, 'Dashboard, patrol and upload',
+         'The dashboard starts patrol replay, opens the yard map and runs browser-side YOLO for uploaded clips.',
+         (0, 0, diagram.width, 3950),
+         'Follow the vertical connectors onto page 9 for the field views and Investigator.'),
+        (9, 'Investigator and field views',
+         'The Investigator searches analyzed records for timestamped evidence. The field views replay saved clip detections and simulated day events.',
+         (int(diagram.width*.30), 3760, diagram.width, diagram.height),
+         'Diagram generated with GitDiagram from the Groundtrack repository.'),
+    )
+    for number, title, deck, crop, caption in diagram_parts:
+        page(number, f'APPENDIX  /  COMPONENT DIAGRAM  /  {number-7} OF 2', title, deck)
+        panel = diagram.crop(crop)
+        scale = min(WIDTH/panel.width, 565/panel.height)
+        image_width, image_height = panel.width*scale, panel.height*scale
+        c.drawImage(ImageReader(panel), (W-image_width)/2, H-181-image_height,
+                    width=image_width, height=image_height, mask='auto')
+        y = para(caption,M,181+image_height+9,WIDTH,9.4,12,muted)
+        if number == 8:
+            c.linkRect('', 'page-9', (M,H-y,W-M,H-y+12), relative=0, thickness=0)
+        finish(y)
 c.save()
