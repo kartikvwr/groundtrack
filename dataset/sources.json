@@ -1,0 +1,24 @@
+[
+  {
+    "id": "cars",
+    "title": "Cars Passing by at Night",
+    "author": "Maximilian Schönherr",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:Cars_Passing_by_at_Night.webm",
+    "sha1": "5d72933f921bcd3dda2a16ba73405deaead8a2fe",
+    "duration": 15.508,
+    "context": "Night road traffic in Cologne. Headlights and camera movement both affect the motion score."
+  },
+  {
+    "id": "people",
+    "title": "People waiting to cross the street",
+    "author": "Amada44",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "source": "https://commons.wikimedia.org/wiki/File:People_waiting_to_cross_the_street.webm",
+    "sha1": "635373fdb0ccb21b9bd716666893faee18598669",
+    "duration": 15.467,
+    "context": "Daylight street crossing. A group waits at the kerb as traffic and pedestrians move through the scene."
+  }
+]
