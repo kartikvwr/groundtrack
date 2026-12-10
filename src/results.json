@@ -1,0 +1,201 @@
+[
+  {
+    "delay": 0,
+    "policy": "screen",
+    "patrolsCorrect": 5,
+    "matched": 5,
+    "expected": 6,
+    "confirmed": 91,
+    "entryTotal": 6,
+    "walkwayTotal": 0,
+    "decisions": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "delay": 0,
+    "policy": "latest",
+    "patrolsCorrect": 7,
+    "matched": 6,
+    "expected": 6,
+    "confirmed": 91,
+    "entryTotal": 6,
+    "walkwayTotal": 1,
+    "decisions": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "delay": 0,
+    "policy": "aligned",
+    "patrolsCorrect": 7,
+    "matched": 6,
+    "expected": 6,
+    "confirmed": 91,
+    "entryTotal": 6,
+    "walkwayTotal": 1,
+    "decisions": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "delay": 1,
+    "policy": "screen",
+    "patrolsCorrect": 5,
+    "matched": 5,
+    "expected": 6,
+    "confirmed": 91,
+    "entryTotal": 6,
+    "walkwayTotal": 0,
+    "decisions": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "delay": 1,
+    "policy": "latest",
+    "patrolsCorrect": 7,
+    "matched": 5,
+    "expected": 6,
+    "confirmed": 84,
+    "entryTotal": 6,
+    "walkwayTotal": 1,
+    "decisions": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "delay": 1,
+    "policy": "aligned",
+    "patrolsCorrect": 7,
+    "matched": 6,
+    "expected": 6,
+    "confirmed": 91,
+    "entryTotal": 6,
+    "walkwayTotal": 1,
+    "decisions": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ]
+  },
+  {
+    "delay": 2,
+    "policy": "screen",
+    "patrolsCorrect": 5,
+    "matched": 5,
+    "expected": 6,
+    "confirmed": 91,
+    "entryTotal": 6,
+    "walkwayTotal": 0,
+    "decisions": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "delay": 2,
+    "policy": "latest",
+    "patrolsCorrect": 6,
+    "matched": 4,
+    "expected": 6,
+    "confirmed": 77,
+    "entryTotal": 5,
+    "walkwayTotal": 1,
+    "decisions": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "delay": 2,
+    "policy": "aligned",
+    "patrolsCorrect": 7,
+    "matched": 6,
+    "expected": 6,
+    "confirmed": 91,
+    "entryTotal": 6,
+    "walkwayTotal": 1,
+    "decisions": [
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+    ]
+  },
+  {
+    "delay": 4,
+    "policy": "screen",
+    "patrolsCorrect": 5,
+    "matched": 5,
+    "expected": 6,
+    "confirmed": 91,
+    "entryTotal": 6,
+    "walkwayTotal": 0,
+    "decisions": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "delay": 4,
+    "policy": "latest",
+    "patrolsCorrect": 5,
+    "matched": 3,
+    "expected": 6,
+    "confirmed": 63,
+    "entryTotal": 4,
+    "walkwayTotal": 1,
+    "decisions": [
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "delay": 4,
+    "policy": "aligned",
+    "patrolsCorrect": 0,
+    "matched": 0,
+    "expected": 6,
+    "confirmed": 0,
+    "entryTotal": 0,
+    "walkwayTotal": 0,
+    "decisions": []
+  }
+]
