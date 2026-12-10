@@ -2,10 +2,13 @@
 import json
 import sqlite3
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timedelta
+from math import hypot
 
 import numpy as np
 from PIL import Image
+
+from generate import TIME
 
 ROOT = Path(__file__).resolve().parent
 COLORS = {"truck": (35, 88, 174), "person": (191, 77, 32)}
@@ -26,12 +29,18 @@ def on_walkway(position):
 
 
 def analyze(directory, db):
-    previous_screen = previous_world = None
+    previous_screen = None
     last_side = previous_position = previous_time = None
     crossed_opening = False
     entries = baseline = alerts = 0
     active = False
-    for packet in json.loads((directory / "telemetry.json").read_text()):
+    packets = json.loads((directory / "telemetry.json").read_text())
+    planned_start = datetime.fromisoformat(TIME + "00+05:30")
+    complete = len(packets) == 13 and all(
+        datetime.fromisoformat(packet["timestamp"]) == planned_start + timedelta(seconds=i)
+        for i, packet in enumerate(packets)
+    )
+    for packet in packets:
         with Image.open(directory / packet["frame"]) as image:
             rgb = np.asarray(image.convert("RGB"))
         truck = detect(rgb, COLORS["truck"], packet)
@@ -39,7 +48,7 @@ def analyze(directory, db):
         db.execute("INSERT INTO frames VALUES (?, ?, ?, ?, ?)",
                    (directory.name, packet["frame"], packet["timestamp"], truck is not None, person is not None))
         if truck is None:
-            previous_screen = previous_world = None
+            previous_screen = None
             last_side = previous_position = previous_time = None
             crossed_opening = False
             active = False
@@ -48,7 +57,8 @@ def analyze(directory, db):
         if previous_screen is not None and previous_screen <= 0 < screen:
             baseline += 1
         capture = datetime.fromisoformat(packet["timestamp"])
-        if previous_position is None or not 0 < (capture - previous_time).total_seconds() <= 1:
+        contiguous = previous_position is not None and 0 < (capture - previous_time).total_seconds() <= 1
+        if not contiguous:
             last_side = None
             crossed_opening = False
         else:
@@ -64,14 +74,14 @@ def analyze(directory, db):
                 entries += 1
             last_side = side
             crossed_opening = False
+        moving = contiguous and hypot(world - previous_position[0], y - previous_position[1]) > 0.25
         previous_position, previous_time = (world, y), capture
-        moving = previous_world is not None and abs(world - previous_world) > 0.25
         hazard = moving and on_walkway(truck) and on_walkway(person)
         if hazard and not active:
             alerts += 1
         active = hazard
-        previous_screen, previous_world = screen, world
-    return dict(baseline=baseline, entries=entries, walkway_alerts=alerts)
+        previous_screen = screen
+    return dict(complete=complete, baseline=baseline, entries=entries, walkway_alerts=alerts)
 
 
 def main():
@@ -84,14 +94,19 @@ def main():
         people = db.execute("SELECT COUNT(*) FROM frames WHERE person=1").fetchone()[0]
     expected = json.loads((ROOT / "answer-key.json").read_text())
     assert set(results) == {case["run"] for case in expected}
-    assert indexed == len(list((ROOT / "inputs").glob("*/*.png")))
+    assert indexed == sum(len(json.loads(p.read_text())) for p in (ROOT / "inputs").glob("*/telemetry.json"))
+    verified = 0
     for case in expected:
         actual = results[case["run"]]
+        if not actual["complete"]:
+            print(case["run"], case["description"], "Unverified: incomplete recording window")
+            continue
+        verified += 1
         print(case["run"], case["description"], actual)
         assert actual["entries"] == case["entries"] and actual["walkway_alerts"] == case["walkway_alerts"], case
-    correct = sum(results[c["run"]]["baseline"] == c["entries"] for c in expected)
+    correct = sum(results[c["run"]]["complete"] and results[c["run"]]["baseline"] == c["entries"] for c in expected)
     print(f"Index contains {indexed} frames, including {people} with people.")
-    print(f"Screen-only entry count correct on {correct}/{len(expected)} patrols. Telemetry-adjusted count correct on {len(expected)}/{len(expected)}.")
+    print(f"Screen-only entry count correct on {correct}/{len(expected)} patrols. Telemetry-adjusted count correct on {verified}/{len(expected)}. Unverified: {len(expected)-verified}.")
 
 
 if __name__ == "__main__":

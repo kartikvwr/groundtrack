@@ -49,7 +49,7 @@ assert.deepEqual(crossings([[-1,0],null,[1,0]]),[]);
 const gap=probe([[-1,0],null,[1,0]]).filter(f=>f.obs.truck);
 assert.equal(Engine.run(gap,0).events.length,0);
 function score(points,labels,delay,policy){
-  const measured=Engine.metrics([{id:"probe",frames:probe(points)}],{probe:labels},delay,policy);
+  const measured=Engine.metrics([{id:"probe",frames:probe(points),schedule:{start:"2026-12-09T16:30:00Z",end:"2026-12-09T16:30:01Z",intervalSeconds:1}}],{probe:labels},delay,policy);
   return [measured.patrolsCorrect,measured.patrolsIncorrect,measured.patrolsUnverified];
 }
 assert.deepEqual(score([[-2,0],[-2,0]],[],1,"latest"),[0,0,1],"partial zero-count cannot pass");
@@ -58,6 +58,18 @@ assert.deepEqual(score([[-2,0],[-2,0]],[1],0,"aligned"),[0,1,0]);
 assert.deepEqual(score([[-2,0],[-2,0]],[],4,"aligned"),[0,0,1]);
 assert.deepEqual(score([],[],0,"aligned"),[0,0,1]);
 assert.equal(Engine.scorePatrol(Engine.run(gap,0).rows,0,0).outcome,"Unverified");
+const parked = patrols[0];
+for (const frames of [parked.frames.slice(5), parked.frames.slice(0,-5), parked.frames.slice(6,7),
+                       parked.frames.filter((_,i)=>i!==6), [...parked.frames.slice(0,12),parked.frames[11]]]) {
+  const metric = Engine.metrics([{...parked,frames}],truth,0,"aligned");
+  assert.equal(metric.patrolsUnverified,1,"every planned capture must be present exactly once");
+}
+const trimmed = {...patrols[1],frames:patrols[1].frames.slice(2)};
+assert.equal(Engine.metrics([trimmed],truth,0,"aligned").matched,1,"use the scheduled origin for entry timing");
+const walkwayFrames = probe([[4,0],[4,1],[5,1]]);
+for(const f of walkwayFrames) f.obs.person=[40,8];
+assert.equal(Engine.run(walkwayFrames,0).events.filter(e=>e.type==="walkway").length,1);
+assert.equal(Engine.run([walkwayFrames[0],walkwayFrames[2]],0).events.length,0,"no movement inferred across a gap");
 for(const record of records){
   assert.equal(record.patrolsCorrect+record.patrolsIncorrect+record.patrolsUnverified,patrols.length);
 }

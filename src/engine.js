@@ -2,6 +2,12 @@
 const Engine = (() => {
   const waitLimit = 3;
   const delays = [0, 1, 2, 4];
+  // All seven labeled missions were scheduled independently of the received frames.
+  const benchmarkWindow = Object.freeze({
+    start: "2026-12-09T22:00:00+05:30",
+    end: "2026-12-09T22:00:12+05:30",
+    intervalSeconds: 1
+  });
   function detect(rgba, width, height) {
     const boxes = {truck: null, person: null};
     for (let i = 0; i < rgba.length; i += 4) {
@@ -45,7 +51,7 @@ const Engine = (() => {
       const canLocate = !!pose || onScreen;
       const vehicle = onScreen ? f.obs.truck?.map(x=>x/f.pixels_per_metre) : pose && project(f.obs.truck,pose);
       const pedestrian = pose && project(f.obs.person,pose);
-      const row = {i:rows.length,t,ready,pose,vehicle,pedestrian,verified:canLocate,events:[]};
+      const row = {i:rows.length,t,capturedAt:Date.parse(f.timestamp),ready,pose,vehicle,pedestrian,verified:canLocate,events:[]};
       function emit(type, prior) {
         const hourIST = new Date(Date.parse(f.timestamp) + 330*60000).getUTCHours();
         const alert = type === "walkway" || (type === "entry" && (hourIST >= 20 || hourIST < 6));
@@ -75,7 +81,7 @@ const Engine = (() => {
           lastSide = {side,i:row.i};
           crossedOpening = false;
         }
-        const moving = previous?.vehicle && Math.hypot(vehicle[0]-previous.vehicle[0],vehicle[1]-previous.vehicle[1]) > 0.25;
+        const moving = contiguous && Math.hypot(vehicle[0]-previous.vehicle[0],vehicle[1]-previous.vehicle[1]) > 0.25;
         const now = Boolean(moving && walkway(vehicle) && walkway(pedestrian));
         if (now && !hazard) emit("walkway",previous.i);
         hazard = now;
@@ -84,11 +90,17 @@ const Engine = (() => {
     }
     return {rows,events,end:Math.max(...rows.map(r=>r.ready))};
   }
-  function scorePatrol(rows, entryCount, expectedCount) {
-    const covered = rows.filter(row=>row.verified).length;
-    const continuous = rows.every((row,i)=>i===0 || row.t-rows[i-1].t===1);
-    if (!covered || covered !== rows.length || !continuous) return {covered,outcome:"Unverified"};
-    return {covered,outcome:entryCount===expectedCount?"Correct":"Incorrect"};
+  function scorePatrol(rows, entryCount, expectedCount, schedule = benchmarkWindow) {
+    const start = Date.parse(schedule.start);
+    const end = Date.parse(schedule.end);
+    const step = schedule.intervalSeconds * 1000;
+    const expected = (end - start) / step + 1;
+    const covered = rows.filter(row => row.verified).length;
+    const complete = Number.isSafeInteger(expected) && expected > 0 && step > 0 &&
+      rows.length === expected && covered === expected &&
+      rows.every((row, i) => row.capturedAt === start + i * step);
+    if (!complete) return {covered, outcome:"Unverified"};
+    return {covered, outcome:entryCount === expectedCount ? "Correct" : "Incorrect"};
   }
   function metrics(patrols, truth, delay, policy) {
     let patrolsCorrect=0, patrolsIncorrect=0, patrolsUnverified=0, matched=0, confirmed=0, expected=0, entryTotal=0, walkwayTotal=0;
@@ -96,14 +108,16 @@ const Engine = (() => {
     for (const p of patrols) {
       const out=run(p.frames,delay,policy), target=truth[p.id];
       const entries=out.events.filter(e=>e.type==="entry");
-      const {covered,outcome}=scorePatrol(out.rows,entries.length,target.length);
+      const schedule = p.schedule || benchmarkWindow;
+      const {covered,outcome}=scorePatrol(out.rows,entries.length,target.length,schedule);
       confirmed+=covered; expected+=target.length; entryTotal+=entries.length;
       walkwayTotal+=out.events.filter(e=>e.type==="walkway").length;
       if (outcome==="Unverified") patrolsUnverified++;
       else if (outcome==="Correct") patrolsCorrect++;
       else patrolsIncorrect++;
       for (const entry of entries) {
-        if (target.includes(entry.t)) {
+        const scheduledSecond = (out.rows[entry.i].capturedAt - Date.parse(schedule.start)) / 1000;
+        if (target.includes(scheduledSecond)) {
           matched++;
           decisions.push(entry.ready-entry.t);
         }
@@ -111,6 +125,6 @@ const Engine = (() => {
     }
     return {patrolsCorrect,patrolsIncorrect,patrolsUnverified,matched,expected,confirmed,entryTotal,walkwayTotal,decisions};
   }
-  return {detect,project,run,scorePatrol,metrics,delays,waitLimit};
+  return {detect,project,run,scorePatrol,benchmarkWindow,metrics,delays,waitLimit};
 })();
 if (typeof module !== "undefined" && module.exports) module.exports=Engine;
