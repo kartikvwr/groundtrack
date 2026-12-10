@@ -69,7 +69,7 @@ for title,b in [
  ('1. Observe the scene','The browser decodes the original PNGs and finds the bounding-box centres of blue truck markers and orange pedestrian markers. The time and object index is built from these observations. Expected event labels are available only to the experiment scorer.'),
  ('2. Recover ground position','In this fixed-heading, downward-looking simulation, ground x = camera x + horizontal pixel offset / pixels per metre. The same projection gives ground y. The gate lies at x = 0 m with an opening spanning y = −2 to +2 m.'),
  ('3. Match the clocks','The replay simulates packet arrival independently of capture time. The analyst waits up to three seconds for the pose with the same capture timestamp. A late match preserves the event time and delays the alert. A missed deadline leaves the frame indexed and its ground position unverified.'),
- ('4. Accumulate events','Track the last confirmed side of the gate. Confirm a crossing on the first observation clearly on the other side. For the walkway, require both a person and a moving truck inside the marked area; issue one alert per continuous overlap.')]:
+ ('4. Accumulate events','Interpolate adjacent positions at the fence (x = 0). Count a crossing only within the opening, including its edges, after the truck clears a 0.125 m boundary band. Missing observations break continuity. For the walkway, require both a person and a moving truck inside the marked area; issue one alert per continuous overlap.')]:
     y=block(y,title,b)+16
 rect(M,672,WIDTH,80,'#183633');txt(M+12,683,'Evidence from the walkway patrol','Bold',12,'#ffffff')
 para('Gate entry at 22:00:07 IST (F008). Walkway alert at 22:00:10 (F011). With a two-second packet delay the alerts arrive at 22:00:09 and 22:00:12. The dashboard links each to its supporting frames.',M+12,704,WIDTH-24,10.2,14,'#e8f7eb')
@@ -77,20 +77,20 @@ c.showPage()
 page(3,'EXPERIMENT AND RESULTS','What a late packet costs',
      'Three policies saw identical pixels. Only the camera-position policy and packet arrival time changed. Ground truth comprised six entries across seven patrols and one walkway hazard.')
 rs=json.loads((HERE/'results.json').read_text())
-table=[('Delay','Policy','Correct patrols¹','Exact times²','Frames used')]
+table=[('Delay','Policy','Patrols C / I / U¹','Exact times²','Frames used')]
 for r in rs:
     if r['policy']=='screen' and r['delay']!=0:continue
-    table.append((str(r['delay'])+' s',{'screen':'Screen centre','latest':'Latest pose','aligned':'Time-matched'}[r['policy']],str(r['patrolsCorrect'])+' / 7' if r['confirmed'] else 'Unverified',str(r['matched'])+' / 6',str(r['confirmed'])+' / 91'))
+    table.append((str(r['delay'])+' s',{'screen':'Screen centre','latest':'Latest pose','aligned':'Time-matched'}[r['policy']],f"{r['patrolsCorrect']} / {r['patrolsIncorrect']} / {r['patrolsUnverified']}",str(r['matched'])+' / 6',str(r['confirmed'])+' / 91'))
 cx=[M+8,M+65,M+205,M+326,M+425];y=199
 for i,row in enumerate(table):
     rect(M,y,WIDTH,22,'#183633' if i==0 else soft if i%2==0 else '#ffffff')
     for a,b in zip(cx,row):txt(a,y+5,b,'Bold' if i==0 else 'Body',9.5,'#ffffff' if i==0 else ink)
     y+=22
-para('¹ Exact entry total per patrol.  ² A detection must have the same patrol and capture second as a labeled entry. Frames used counts images or image–pose pairs evaluated by that policy.',M,y+7,WIDTH,9.4,13,muted)
+para('¹ Correct / incorrect / unverified counts. A patrol requires method coverage of every second in its sampled window.  ² Exact matches use the labeled patrol and capture second. Screen-centre coverage counts images only.',M,y+7,WIDTH,9.4,13,muted)
 y=474
 for title,body in [
  ('A correct grand total can hide two errors','The screen-only rule produced six entries. It invented an entry for a parked vehicle during a camera pan and missed a moving vehicle while the camera followed it. Only five of seven patrol totals were correct.'),
- ('At two seconds, counting alone still hides a timing error','The latest-pose rule had no packets for the early part of the repeat-entry patrol and missed the first entry. On the camera-follow patrol, it reported the entry at +9 s instead of +7 s. Time matching recovered all six capture times with a two-second delay to confirmation.'),
+ ('Two-second delay exposes incomplete patrols','Latest pose used 77 of 91 frames and matched four of six entry times. All seven patrol counts remained unverified. Capture-time matching covered all 91 frames, scored seven correct patrols and recovered all six times.'),
  ('At four seconds, coverage collapses','The three-second deadline expires for all 91 frames. The agent issues no verified crossing or walkway alert. The images remain searchable. In an operational setting this loss of coverage would itself warrant a service-health notification.')]:
     y=block(y,title,body)+13
 c.showPage()
@@ -100,7 +100,7 @@ y=203
 for title,body in [
  ('How the prototype was directed','The project began by interpreting the hiring brief and comparing several patrol ideas. The selected question was whether apparent vehicle movement represented a genuine entry. The first local check compared a screen-centre rule with a property-coordinate rule. The next iterations added delayed telemetry, an interactive dashboard, and questions about uploaded footage.'),
  ('How AI was used','OpenAI Codex proposed the simulation, generated the frames and rule implementation, built the replay and tests, and drafted this report from test outputs. The browser applies deterministic event rules. The investigator routes free-text questions with a pretrained semantic encoder, then retrieves supporting observations. It requires no hosted inference service.'),
- ('What was checked','Rules were exercised on a parked truck, a genuine entry, an exit, a boundary pause, two entries in one patrol, an occupied walkway, and a camera following a truck. Additional checks cover the three-second deadline and both boundaries of the after-hours rule. Browser checks exercise playback, evidence links, archive filters, delayed decisions and mobile layout.'),
+ ('What was checked','Rules were exercised on a parked truck, a genuine entry, an exit, a boundary pause, two entries in one patrol, an occupied walkway, and a camera following a truck. A path from (−1, 5) to (+1, 0) meets the fence at y = 2.5 m, outside the opening. A regression test confirms it generates zero entries. Another check rejects a matching count when only one of two frames was evaluated. Browser checks exercise playback, evidence links, archive filters, delayed decisions and mobile layout.'),
  ('Limits and scaling','The simulated detector recognizes an exact marker palette. The benchmark assumes one identifiable truck, a flat yard, known pixel scale, steady altitude and heading, and synchronized capture clocks. Delay is constant within a replay. Next tests would vary jitter and packet loss, then use annotated real clips to evaluate detection, calibration and multi-object tracking separately.'),
  ('Scalability','For 24/7 RTSP and multi-drone fleets, ingest per drone, partition by patrol and index by capture time and object. Use hot storage for recent frames and tier older media into object storage. Expire unmatched frames after a bounded wait. A production alert needs a stable event ID for retries and a health alarm when verified coverage falls. The browser benchmark covers seven small recordings.')]:
     y=block(y,title,body)+14
@@ -162,7 +162,7 @@ c.linkURL(pedestrian['licenseUrl'],(M,H-565,M+WIDTH,H-537),relative=0)
 y=575
 for title,body in [
     ('How the answer is grounded','Choose Upload video, analyze the clip, then select Ask the Investigator. The browser runs YOLOv10n through ONNX Runtime Web. The Investigator filters detections by object class and clip-relative time, then links the matched frames. Open a citation to see the image, boxes and confidence scores.'),
-    ('What the live test established','The pedestrian clip yielded 16 sampled frames with at least one target prediction in each. The check at 00:00:07 returned one cited frame. Asking about a time beyond the clip returned no samples. Analysis stays in the browser and covers up to the first minute. These checks establish evidence retrieval. Crossing and identity claims require additional data.'),
+    ('What the live test established','The pedestrian clip yielded 16 samples. The question at 00:00:07 cited one frame. In a separate four-frame test, people were detected at seconds 1 and 3. Asking “Which frames contain no person?” cited only seconds 0 and 2. This means the detector recorded no person in those samples. Analysis runs locally at 1 FPS for up to one minute.'),
 ]:
     y=block(y,title,body)+12
 if y>H-48:raise ValueError('Upload evidence content reaches the footer')
