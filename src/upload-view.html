@@ -1,0 +1,27 @@
+<section id="upload" hidden>
+  <div class="heading">
+    <div><h1>Analyze your video</h1></div>
+    <span class="badge">YOLOv10n · Runs on this device</span>
+  </div>
+  <p class="intro">Choose an MP4 or WebM clip. Groundtrack checks one frame per second for up to the first minute. Your video stays in this browser.</p>
+  <div class="toolbar uploadToolbar">
+    <label>Video file<input id="uploadFile" type="file" accept="video/mp4,video/webm,.mp4,.webm"></label>
+    <button id="uploadRun" class="primary" type="button" disabled>Analyze clip</button>
+    <button id="uploadStop" class="rowBtn" type="button" hidden>Stop analysis</button>
+  </div>
+  <p id="uploadStatus" class="uploadStatus" role="status">Choose a video to begin.</p>
+  <progress id="uploadProgress" value="0" max="1" aria-label="Frames analyzed" hidden></progress>
+  <div class="uploadGrid" id="uploadResults" hidden>
+    <article class="monitor">
+      <div class="monhead"><strong>Evidence frame</strong><span id="uploadTime"></span></div>
+      <canvas id="uploadFrame" role="img" aria-label="Sampled video frame with YOLO detection boxes"></canvas>
+      <div class="monfoot" id="uploadFrameNote"></div>
+    </article>
+    <article class="panel">
+      <div class="panelhead"><h2>Sampled frames</h2></div>
+      <label>Show frames with<select id="uploadFilter"><option value="">Any result</option><option>person</option><option>bicycle</option><option>car</option><option>motorcycle</option><option>bus</option><option>truck</option></select></label>
+      <div id="uploadRows" class="uploadRows"></div>
+    </article>
+  </div>
+  <p class="intro uploadScope">Timestamps are relative to the start of the clip. Detections describe individual frames. Gate crossings and vehicle identity require additional evidence.</p>
+</section>

@@ -11,7 +11,7 @@ const list=arr=>arr.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join(""
 let patrol, analysis, delay=0, clock=0, timer=null, view="patrol";
 function navigate(dest){
   stop();view=dest;
-  for(const s of ["investigate","patrol","archive","experiment","clips","day"]) $(s).hidden=s!==dest;
+  for(const s of ["investigate","patrol","archive","experiment","clips","day","upload"]) $(s).hidden=s!==dest;
   document.querySelectorAll("nav button").forEach(b=>{b.classList.toggle("active",b.dataset.view===dest);b.setAttribute("aria-current",b.dataset.view===dest?"page":"false");});
   if(dest==="archive") renderArchive();
   if(dest==="experiment") renderLab();
@@ -121,6 +121,6 @@ async function start(){
   for(const id of ["archiveRun","object","from","to"])$(id).oninput=renderArchive;
   $("close").onclick=()=>$("evidence").close();
   document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>navigate(b.dataset.view));
-  initFieldStudy();selectPatrol("p06",0);initInvestigator();navigate("investigate");$("loading").hidden=true;$("workspace").hidden=false;
+  initFieldStudy();initUploadStudy();selectPatrol("p06",0);initInvestigator();navigate("investigate");$("loading").hidden=true;$("workspace").hidden=false;
 }
 start().catch(e=>{$("loading").textContent="Could not decode the patrol images. Reload in a browser with Canvas support.";console.error(e);});

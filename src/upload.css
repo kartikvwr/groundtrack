@@ -1,0 +1,18 @@
+.uploadToolbar{align-items:end}
+.uploadToolbar label{min-width:0}
+.uploadToolbar input{max-width:100%;font-size:14px}
+.uploadToolbar input::file-selector-button{cursor:pointer;border:1px solid var(--line);border-radius:4px;background:#fff;padding:6px 9px;margin-right:8px;color:var(--ink)}
+.uploadToolbar button:disabled{opacity:.55;cursor:default}
+.uploadToolbar .rowBtn{padding:8px 4px}
+.uploadStatus{font-size:15px;margin:14px 0;overflow-wrap:anywhere}
+#uploadProgress{width:100%;accent-color:var(--teal);margin-bottom:12px}
+.uploadGrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px;align-items:start}
+#uploadFrame{width:100%;height:auto;display:block}
+#uploadFrameNote{height:auto;min-height:36px;display:block}
+.uploadRows{margin-top:12px;max-height:29rem;overflow:auto}
+.uploadRows button{display:grid;grid-template-columns:4rem 1fr;align-items:start;gap:10px;padding:10px 8px;text-align:left;width:100%;color:var(--ink);background:white;border:0;border-top:1px solid var(--line)}
+.uploadRows button:hover,.uploadRows button[aria-pressed=true]{background:#fbf0e8}
+.uploadRows time{font:600 13px/1.5 var(--mono)}
+.uploadRows button span{font-size:14px;overflow-wrap:anywhere}
+.uploadScope{margin:14px 0}
+@media(max-width:750px){.uploadGrid{grid-template-columns:1fr}#upload .heading{align-items:flex-start;flex-wrap:wrap}}

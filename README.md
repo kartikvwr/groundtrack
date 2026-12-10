@@ -1,6 +1,6 @@
 # Groundtrack
 
-[Live dashboard](https://groundtrack-yard-patrol-ks.kartik-n-s-7867.chatgpt.site/) · [Submission report](dist/Groundtrack-report.pdf)
+[Live dashboard](https://kartikvwr.github.io/groundtrack/) · [Submission report](dist/Groundtrack-report.pdf)
 
 Open `dist/index.html` in your browser to run the dashboard offline. The report is beside it.
 
@@ -42,3 +42,11 @@ npx playwright install chromium
 ```
 
 Run `node src/field-browser.cjs` for the offline field views. For the end-to-end dashboard test, start `python3 -m http.server 48731 --bind 127.0.0.1 --directory dist` in a separate terminal, then run `node src/browser.cjs`. Pass the public dashboard URL as the first argument to check a deployment. Set `GROUNDTRACK_CHROMIUM_CHANNEL=chrome` to use a locally installed Google Chrome.
+
+## Analyze your own video
+
+Open **Upload video** in the hosted dashboard, choose an MP4 or WebM your browser can decode, and select **Analyze clip**. YOLOv10n samples one frame per second for the first 60 seconds. It reports people, bicycles, cars, motorcycles, buses, and trucks at a model score of at least 0.35. Select a timestamp to see its frame and detection boxes. Video is decoded and analyzed locally in the browser and stays in memory for the session.
+
+Serve the `dist` folder over HTTP for local video analysis. The analysis worker loads the included model and ONNX Runtime Web 1.22.0 WebAssembly files from that folder. The bundled patrols also work when opening the HTML directly from disk.
+
+Run `node src/upload-browser.cjs http://127.0.0.1:48731/` against the local server after installing the browser test dependency above. The test analyzes the bundled pedestrian clip and checks the evidence viewer and error handling.
