@@ -1,4 +1,4 @@
-function initUploadStudy() {
+function initUploadStudy(investigator) {
   const fileInput = $("uploadFile"), run = $("uploadRun"), stop = $("uploadStop");
   const status = $("uploadStatus"), progress = $("uploadProgress"), filter = $("uploadFilter");
   const frame = $("uploadFrame"), rows = $("uploadRows");
@@ -10,7 +10,9 @@ function initUploadStudy() {
   const evidence = frame.getContext("2d");
   let samples = [], selected, controller;
 
-  const timestamp = second => new Date(second * 1000).toISOString().slice(11,19);
+  const timestamp = Investigator.clipTimestamp;
+  const ask = $("uploadAsk");
+  ask.onclick = investigator.openClip;
   function summary(detections) {
     const counts = new Map();
     for (const {label} of detections) counts.set(label, (counts.get(label) || 0) + 1);
@@ -118,6 +120,8 @@ function initUploadStudy() {
   }
 
   function resetResults() {
+    ask.hidden = true;
+    investigator.setClip(null);
     selected = null;
     samples = [];
     rows.replaceChildren();
@@ -153,7 +157,7 @@ function initUploadStudy() {
     video.muted = true;
     video.playsInline = true;
     const url = URL.createObjectURL(file);
-    let worker;
+    let worker, completed=false;
     try {
       status.textContent = "Reading the video…";
       const loaded = waitForMedia(video,"loadeddata",signal);
@@ -197,12 +201,17 @@ function initUploadStudy() {
         $("uploadResults").hidden = false;
         progress.value = samples.length;
       }
+      completed = true;
       const detected = samples.filter(sample => sample.detections.length).length;
       status.textContent = count + " frames analyzed · " + detected + " with detections" + (video.duration>60 ? " · first 60 seconds sampled." : ".");
     } catch (error) {
       status.textContent = signal.aborted ? "Analysis stopped after " + samples.length + " frames." : "Analysis stopped. " + error.message;
     } finally {
       worker?.terminate();
+      if (samples.length) {
+        investigator.setClip({filename:file.name,samples,stopped:!completed,limited:video.duration>60});
+        ask.hidden = false;
+      }
       video.removeAttribute("src");
       video.load();
       URL.revokeObjectURL(url);

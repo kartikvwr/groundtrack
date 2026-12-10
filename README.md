@@ -50,3 +50,5 @@ Open **Upload video** in the hosted dashboard, choose an MP4 or WebM your browse
 Serve the `dist` folder over HTTP for local video analysis. The analysis worker loads the included model and ONNX Runtime Web 1.22.0 WebAssembly files from that folder. The bundled patrols also work when opening the HTML directly from disk.
 
 Run `node src/upload-browser.cjs http://127.0.0.1:48731/` against the local server after installing the browser test dependency above. The test analyzes the bundled pedestrian clip and checks the evidence viewer and error handling.
+
+After analyzing a clip, choose **Ask the Investigator**. The clip also appears in the Investigator's evidence-record menu while the page is open. Ask “When did a person or truck appear?”, “When was a truck last seen?”, or “What was detected at 00:00:07?” The answer lists sampled times and links the supporting frames with detection boxes. Choosing a different file replaces the available upload record.

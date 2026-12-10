@@ -89,3 +89,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 #visitTimes button:hover span{text-decoration:underline;text-underline-offset:3px}
 @media(max-width:680px){.ivHeading label{width:100%;flex-wrap:nowrap}.ivHeading select{min-width:0;flex:1;width:0}#visitTimes{margin-top:12px;padding-top:8px}}
 @media(max-width:380px){#patrol .transport{flex-wrap:wrap}#clockText{margin-left:auto}}
+
+#investigate[data-uploaded] .ivHeading label{width:min(100%,330px)}
+#investigate[data-uploaded] .questionPanel{margin:0 0 14px}
+#investigate[data-uploaded] .findingTag{margin-bottom:0}
+#investigate[data-uploaded] #ivBody{white-space:pre-line}
+@media(max-width:680px){#investigate[data-uploaded] .ivHeading label{width:100%}}

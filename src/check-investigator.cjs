@@ -33,4 +33,23 @@ const field=require("./field-data.json"),det=require("./yolo-results.json").clip
 const real=I.realClip(field.clips[1],det.people);
 check("What did YOLO detect at second 7?",real,/person/,["people·07"]);
 check("Was that blue Ford in this street clip?",real,/unverified/);
+const upload=I.uploadedClip({samples:[
+  {second:0,detections:[]},
+  {second:1,detections:[{label:"person",score:.95,box:[.1,.2,.3,.7]}]},
+  {second:2,detections:[{label:"truck",score:.8,box:[.2,.4,.5,.7]}]},
+  {second:3,detections:[{label:"truck",score:.85,box:[.2,.4,.5,.7]},{label:"person",score:.85,box:[.3,.2,.4,.6]}]}
+].map(sample=>({...sample,image:"frame-"+sample.second})),stopped:true,limited:false});
+assert.equal(upload.frames[1].src,"frame-1");
+assert.deepEqual(upload.frames[1].objects[0].box,[.1,.2,.3,.7]);
+check("When did a person or a truck appear?",upload,/Person detected in 2 frames[\s\S]+Truck detected in 2 frames/,["Upload · F002","Upload · F003","Upload · F004"]);
+check("When did a person first appear?",upload,/first detected at 00:00:01/,["Upload · F002"]);
+check("When was a truck last seen?",upload,/last detected at 00:00:03/,["Upload · F004"]);
+check("When did a person and a truck appear in the same frame?",upload,/Detected together/,["Upload · F004"]);
+check("Did a truck appear at 00:02?",upload,/detected in 1 frame/,["Upload · F003"]);
+check("What was detected at 00:00:02?",upload,/Truck detected in 1 frame/,["Upload · F003"]);
+check("Did a truck appear before 2 seconds?",upload,/No matching detections/,["Upload · F001","Upload · F002"]);
+check("Did any person appear between 2 and 3 seconds?",upload,/detected in 1 frame/,["Upload · F004"]);
+check("Did any person appear in the first 2 seconds?",upload,/detected in 1 frame/,["Upload · F002"]);
+check("What did YOLO detect at second 18?",upload,/before analysis stopped/,[]);
+check("Was it the same truck?",upload,/unverified/,[]);
 console.log(checks+" investigator checks passed.");

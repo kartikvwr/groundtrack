@@ -121,6 +121,6 @@ async function start(){
   for(const id of ["archiveRun","object","from","to"])$(id).oninput=renderArchive;
   $("close").onclick=()=>$("evidence").close();
   document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>navigate(b.dataset.view));
-  initFieldStudy();initUploadStudy();selectPatrol("p06",0);initInvestigator();navigate("investigate");$("loading").hidden=true;$("workspace").hidden=false;
+  initFieldStudy();selectPatrol("p06",0);initUploadStudy(initInvestigator());navigate("investigate");$("loading").hidden=true;$("workspace").hidden=false;
 }
 start().catch(e=>{$("loading").textContent="Could not decode the patrol images. Reload in a browser with Canvas support.";console.error(e);});

@@ -39,12 +39,43 @@ const path = require("node:path");
       return image.some((value,index) => index%4===0 && value===255 && image[index+1]===171 && image[index+2]===115);
     }),"Evidence canvas should contain a detection box");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    assert.deepEqual(networkWrites,[]);
-    assert.deepEqual(errors,[]);
+    await page.getByRole("button",{name:"Ask the Investigator"}).click();
+    assert.equal(await page.locator("#ivSource").inputValue(),"uploaded-video");
+    assert.match(await page.locator("#ivSource option:checked").innerText(),/people\.webm/);
+    const ask = async question => {
+      await page.locator("#ivQuery").fill(question);
+      await page.getByRole("button",{name:"Investigate",exact:true}).click();
+    };
+    await ask("When did a person or truck appear?");
+    assert.match(await page.locator("#ivBody").innerText(),/Person detected in \d+ frames[\s\S]+Truck/);
+    await ask("Was a person visible at 00:00:07?");
+    assert.match(await page.locator("#ivBody").innerText(),/Person detected in 1 frame\. 00:00:07/);
+    assert.equal(await page.locator("#atlasTime").innerText(),"00:00:07");
+    assert.equal(await page.locator(".ivCard").count(),1);
+    await page.locator(".ivCard").click();
+    assert.match(await page.locator("#eTitle").innerText(),/00:00:07/);
+    assert.ok(await page.locator("#eBody img").evaluate(image=>image.complete && image.naturalWidth>0));
+    assert.ok(await page.locator("#eBody .recordBox").count()>0);
+    assert.match(await page.locator("#eBody").innerText(),/person · model score/);
+    await page.keyboard.press("Escape");
+    await ask("Was the truck visible after 50 seconds?");
+    assert.match(await page.locator("#ivTitle").innerText(),/No samples/);
+    await page.locator("#ivSource").selectOption("unlinked");
+    assert.match(await page.locator("#ivTitle").innerText(),/Identity unresolved/);
+    await page.locator("#ivSource").selectOption("uploaded-video");
+    assert.match(await page.locator("#ivStatus").innerText(),/YOLO frame evidence/);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
+    await page.getByRole("button",{name:"Upload video"}).click();
+    await file.setInputFiles({name:"replacement.mp4",mimeType:"video/mp4",buffer:Buffer.from("replacement")});
+    assert.equal(await page.locator('#ivSource option[value="uploaded-video"]').count(),0);
+    await file.setInputFiles(clip);
     await analyze.click();
     await page.getByRole("button",{name:"Stop analysis"}).click();
     await page.getByRole("status").filter({hasText:"Analysis stopped after"}).waitFor();
-    console.log(result, "Verified local video inference, evidence boxes, timestamps, filtering, invalid files, cancellation and mobile layout.");
+    assert.deepEqual(networkWrites,[]);
+    assert.deepEqual(errors,[]);
+    console.log(result, "Verified uploaded-clip questions, timestamped evidence, source switching, replacement, cancellation and mobile layout.");
   } finally {
     await browser.close();
   }

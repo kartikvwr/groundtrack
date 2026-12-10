@@ -2,6 +2,9 @@ function initInvestigator(){
   const {clips,day}=JSON.parse($("fieldInputs").textContent),detections=JSON.parse($("yoloResults").textContent).clips;
   const route=Investigator.languageModel(JSON.parse($("languageModel").textContent));
   const sources=$("ivSource"), query=$("ivQuery");
+  const uploadSource="uploaded-video", uploadOption=new Option("",uploadSource);
+  let uploaded;
+  const frameTime=f=>f.time+(f.relative||f.time.startsWith("+")?"":" IST");
   function group(name,choices){
     const group=document.createElement("optgroup");group.label=name;
     choices.forEach(([id,title])=>group.append(new Option(title,id)));sources.append(group);
@@ -11,6 +14,7 @@ function initInvestigator(){
   group("Controlled patrols",patrols.map(p=>[p.id,p.name]));
   function database(){
     const key=sources.value,p=patrols.find(p=>p.id===key),c=clips.find(c=>c.id===key);
+    if(key===uploadSource)return uploaded;
     if(p)return Investigator.benchmark(p,Engine.run(p.frames,0));
     if(c)return Investigator.realClip(c,detections[key]);
     return Investigator.dayCase(day,key);
@@ -29,12 +33,13 @@ function initInvestigator(){
       if(!obj.box)continue;
       const [x,y,x2,y2]=obj.box,box=el("span",undefined,"recordBox");
       Object.assign(box.style,{left:x*100+"%",top:y*100+"%",width:(x2-x)*100+"%",height:(y2-y)*100+"%"});
-      box.title=obj.kind;media.append(box);
+      box.title=obj.kind+" · "+Math.round(obj.score*100)+"%";media.append(box);
     }
     return media;
   }
   function medium(f){
     if(!f.src)return "Simulated observation";
+    if(f.relative)return "Uploaded video frame";
     return f.zone==="Street recording"?"Recorded footage":"Simulated camera frame";
   }
   function inspect(f){
@@ -71,7 +76,7 @@ function initInvestigator(){
     $("atlasPosition").textContent=f?(focusIndex+1)+" / "+ordered.length:"0 / 0";
     $("atlasTitle").textContent=f?.src?medium(f):"Site reconstruction";
     $("atlasZone").textContent=f?.zone||"";
-    $("atlasTime").textContent=f?f.time+(f.time.startsWith("+")?"":" IST"):"No cited frames";
+    $("atlasTime").textContent=f?frameTime(f):"No cited frames";
     $("atlasFrame").textContent=f?f.id:"";
     if(!f){media.append(el("p","Ask about a recorded observation to open its frame.","atlasEmpty"));return;}
     media.append(visual(f));
@@ -91,7 +96,7 @@ function initInvestigator(){
       const button=el("button",undefined,"ivCard"),cap=el("div",undefined,"ivCaption");
       button.type="button";
       const thumb=el("div",undefined,"ivThumb");thumb.append(visual(f,true));
-      cap.append(el("span",f.id,"stripId"),el("strong",f.time+(f.time.startsWith("+")?"":" IST")),el("span",medium(f)+" · "+f.zone));button.append(thumb,cap);
+      cap.append(el("span",f.id,"stripId"),el("strong",frameTime(f)),el("span",f.relative?medium(f):medium(f)+" · "+f.zone));button.append(thumb,cap);
       button.onclick=()=>inspect(f);grid.append(button);
     }
     if(!refs.length)grid.append(el("p","No supporting frames to cite for this question.","empty"));
@@ -103,9 +108,16 @@ function initInvestigator(){
     $("ivStatus").textContent=result.status;$("ivTitle").textContent=result.title;$("ivBody").textContent=result.body;renderEvidence();
   }
   function suggestions(){
-    const kind=database().kind,examples=kind==="day"?["Did the same blue truck enter twice?","Why did the dwell alert fire?","Where was the truck last seen before its second entry?"]:
+    const kind=database().kind;
+    const checkingUpload=kind==="upload";
+    const form=$("ivForm").parentElement;
+    const panel=document.querySelector(".caseGrid");
+    panel.parentElement.insertBefore(form,checkingUpload?panel:panel.nextElementSibling);
+    $("investigate").toggleAttribute("data-uploaded",checkingUpload);
+    query.placeholder=checkingUpload?"Ask about detections or a clip timestamp":"Ask about a sighting, crossing or alert";
+    const examples=checkingUpload?["What did YOLO detect in this clip?","When did a person first appear?","When was a truck last seen?"]:kind==="day"?["Did the same blue truck enter twice?","Why did the dwell alert fire?","Where was the truck last seen before its second entry?"]:
       kind==="clip"?["Which objects did YOLO detect?","Which samples contain people?"]:["How many gate entries were recorded?","What alerts fired?"];
-    const shortLabels=kind==="day"?["Compare truck visits","Explain dwell alert","Find last sighting"]:kind==="clip"?["List detections","Find people"]:["Count entries","Review alerts"];
+    const shortLabels=checkingUpload?["List detections","First person","Last truck"]:kind==="day"?["Compare truck visits","Explain dwell alert","Find last sighting"]:kind==="clip"?["List detections","Find people"]:["Count entries","Review alerts"];
     $("ivExamples").replaceChildren(...examples.map((label,index)=>{const b=el("button",shortLabels[index]);b.title=label;b.type="button";b.onclick=()=>{query.value=label;run();};return b;}));
     return examples[0];
   }
@@ -114,4 +126,29 @@ function initInvestigator(){
   $("ivForm").onsubmit=e=>{e.preventDefault();run();};
   $("ivMore").onclick=()=>{expanded=!expanded;renderEvidence();};
   sources.value="unlinked";query.value=suggestions();run();
+  return {
+    setClip(clip){
+      if(clip){
+        uploaded=Investigator.uploadedClip(clip);
+        uploadOption.textContent="Upload · "+clip.filename;
+        sources.prepend(uploadOption);
+        return;
+      }
+      const wasSelected=sources.value===uploadSource;
+      uploaded=undefined;
+      uploadOption.remove();
+      if(wasSelected){
+        sources.value="unlinked";
+        sources.onchange();
+      }
+    },
+    openClip(){
+      if(!uploaded)return;
+      sources.value=uploadSource;
+      sources.onchange();
+      navigate("investigate");
+      window.scrollTo(0,0);
+      query.focus({preventScroll:true});
+    }
+  };
 }
