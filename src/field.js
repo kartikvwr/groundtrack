@@ -39,4 +39,12 @@ function retainSamples(frames,threshold){
     return {selected,reason};
   });
 }
-if(typeof module!=="undefined" && module.exports)module.exports={dayEvents,retainSamples};
+function clipSummary(samples) {
+  const hits = samples.filter(sample => sample.detections.length);
+  if (!hits.length) return "YOLO recorded no supported detections across "+samples.length+" checked samples.";
+  const labels = [...new Set(hits.flatMap(sample=>sample.detections.map(box=>box.label)))].sort();
+  const range = hits.length === 1 ? "at second "+hits[0].second :
+    "from second "+hits[0].second+" through second "+hits.at(-1).second;
+  return "YOLO recorded "+labels.join(", ")+" in "+hits.length+" of "+samples.length+" checked samples, "+range+".";
+}
+if(typeof module!=="undefined" && module.exports)module.exports={dayEvents,retainSamples,clipSummary};

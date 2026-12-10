@@ -121,6 +121,7 @@ function initUploadStudy(investigator) {
 
   function resetResults() {
     ask.hidden = true;
+    $("uploadSummary").hidden = true;
     investigator.setClip(null);
     selected = null;
     samples = [];
@@ -209,7 +210,9 @@ function initUploadStudy(investigator) {
     } finally {
       worker?.terminate();
       if (samples.length) {
-        investigator.setClip({filename:file.name,samples,stopped:!completed,limited:video.duration>60});
+        $("uploadSummary").textContent = clipSummary(samples);
+        $("uploadSummary").hidden = false;
+        investigator.setClip({filename:file.name,samples,duration:video.duration,stopped:!completed,limited:video.duration>60});
         ask.hidden = false;
       }
       video.removeAttribute("src");

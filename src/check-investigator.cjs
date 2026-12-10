@@ -62,4 +62,24 @@ check("Which frames show a truck but no person?",upload,/rephrase/i,[]);
 check("When did the person not enter the gate?",upload,/unverified/i,[]);
 check("Show frames without a person at second 7",real,/every checked frame/i,[]);
 check("Which frames contain no person at 00:00:00?",d,/every checked frame/i,[]);
+const seconds = Array.from({length:10},(_,second)=>({second,image:"fixture",detections:[{label:"person",score:.9,box:[0,0,1,1]}]}));
+const ten = I.uploadedClip({samples:seconds,duration:9.6});
+const frameIds = (...times) => times.map(second=>ten.frames[second].id);
+for (const query of ["What happened during the last 5 seconds?", "Which people appeared in the final 5s?"]) {
+  check(query,ten,/5 matching frames/i,frameIds(5,6,7,8,9));
+}
+for (const query of ["What was detected from 2s to 5s?", "Which objects appeared in seconds 2-5?",
+                     "Show people between 00:02 and 00:05", "Show people from second 2 through second 5"]) {
+  check(query,ten,/4 matching frames/i,frameIds(2,3,4,5));
+}
+check("When was a person last seen in the first 5s?",ten,/last detected/,frameIds(4));
+check("Was a person visible at 00:00:07?",ten,/1 frame/,frameIds(7));
+check("Which frames contain no person during the last 3 seconds?",{...upload,duration:4},/no person detection/i,["Upload · F003"]);
+check("Who was visible during the last 2 seconds?",{...ten,duration:70,limited:true},/no samples/i,[]);
+check("What did YOLO detect during the last 2 seconds?",upload,/end of the source clip is unknown/i,[]);
+for(const time of ["at 00:00:07.5","at 2.5s","from 5s to 2s","at 00:65","at 1:02:99","before two minutes",
+                   "from 2s to 5s or at 9s","during the last few seconds","at -3s","at noon","around 7 seconds","after 2s and before 5s"]) {
+  check("What did YOLO detect "+time+"?",ten,/clarify the time window/i,[]);
+}
+check("What was detected at 00:07.5?",real,/clarify the time window/i,[]);
 console.log(checks+" investigator checks passed.");

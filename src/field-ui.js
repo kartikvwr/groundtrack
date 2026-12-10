@@ -26,7 +26,9 @@ function initFieldStudy() {
     $("clipSecond").value=second;
     $("clipClock").textContent=second+" s / 14 s";
     $("sampleStatus").textContent=(choices[second].selected?"Selected":"Skipped")+" · "+choices[second].reason;
-    $("clipContext").textContent=clip.context;
+    const checked = baseline.map((detections,second)=>({second,detections})).filter(sample=>
+      $("detView").value==="all" || choices[sample.second].selected);
+    $("clipContext").textContent=clip.context+" "+clipSummary(checked);
     $("clipCount").textContent=kept+" / 15";
     $("sampleScore").textContent=frame.change===null?"First sample":frame.change.toFixed(1)+" / 255";
     $("savedFrames").textContent=(15-kept)+" skipped · "+baseline.filter((boxes,i)=>boxes.length&&!choices[i].selected).length+" skipped samples had target predictions in the comparison.";

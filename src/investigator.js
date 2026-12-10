@@ -78,33 +78,73 @@ const Investigator = (() => {
       objects:results.baseline[i].map(b=>({kind:b.label,score:b.score,box:b.box})),selected:results.selected.includes(i)}));
     return {kind:"clip",frames,events:[]};
   }
-  function uploadedClip({samples, stopped, limited}){
+  function uploadedClip({samples, stopped, limited, duration}){
     const frames = samples.map(({second,image,detections}) => ({
       id:"Upload · F"+String(second+1).padStart(3,"0"),
       time:clipTimestamp(second), second, relative:true, zone:"Uploaded video", src:image,
       objects:detections.map(({label,score,box})=>({kind:label,score,box}))
     }));
-    return {kind:"upload",frames,stopped,limited};
+    return {kind:"upload",frames,stopped,limited,duration};
   }
 
-  function uploadWindow(question){
-    const offset = String.raw`\+?\d{1,4}(?:\.\d+)?`;
-    const clock = String.raw`\d{1,3}:\d{2}(?::\d{2})?`;
-    const value = clock+"|"+offset;
-    const seconds = text => text.split(":").reduce((sum,part)=>sum*60+Number(part),0);
-    const range = question.match(new RegExp(String.raw`\b(?:between|from)\s+(?:seconds?\s+)?(${value})\s*(?:seconds?|s)?\s+(?:and|to|through)\s+(?:seconds?\s+)?(${value})\b`));
-    if(range)return [seconds(range[1]),seconds(range[2])];
-    const opening=question.match(/\bfirst (\d+) seconds?\b/);
-    if(opening)return [0,Number(opening[1])-1];
-    const point = question.match(new RegExp(String.raw`\b(before|after|at|seconds?|sample)\s+(?:seconds?\s+)?(${value})(?:\s*(?:seconds?|s))?\b`));
-    if(point){
-      const time=seconds(point[2]);
-      if(point[1]==="before")return [0,Math.ceil(time)-1];
-      if(point[1]==="after")return [Math.floor(time)+1,Infinity];
-      return [time,time];
+  const clipTimeHelp = "Use whole seconds, for example “at 00:00:07”, “from 2s to 5s”, or “the last 5 seconds”.";
+
+  function clipTimeScope(input, db) {
+    const invalid = message => ({error:message || clipTimeHelp});
+    if (/\d[.,]\d|\d\s*:\s*(?!\d)|\b(?:minutes?|hours?|milliseconds?|ms|am|pm|half|quarter|approximately|roughly|around|ago)\b/.test(input)) return invalid();
+
+    const atom = "\\+?\\d+(?::\\d{2}){0,2}";
+    const unit = "(?:seconds?|secs?|s)";
+    const sample = "(?:(?:seconds?|secs?)\\s+)?("+atom+")(?:\\s*"+unit+"\\b)?";
+    const patterns = [
+      ["relative", /\b(first|last|final)\s+(\d+)\s*(?:seconds?|secs?|s)\b/],
+      ["range", new RegExp("\\b(?:between\\s+|from\\s+)"+sample+"\\s*(?:and\\b|to\\b|through\\b|[-–—])\\s*"+sample+"\\b")],
+      ["range", new RegExp("\\b"+sample+"\\s*(?:[-–—]|to\\b|through\\b)\\s*"+sample+"\\b")],
+      ["point", new RegExp("\\b(before|after|at|sample|seconds?|secs?)\\s+"+sample+"\\b")],
+      ["exact", new RegExp("\\b("+atom+")\\s*"+unit+"\\b|\\b(\\d+(?::\\d{2}){1,2})\\b")]
+    ];
+    function seconds(token) {
+      const parts=token.split(":").map(Number);
+      if (parts.slice(1).some(n=>n>59)) return NaN;
+      return parts.reduce((total,n)=>total*60+n,0);
     }
-    const exact = question.match(new RegExp(String.raw`\b(${clock})\b|\b(${offset})\s*(?:seconds?|s)\b`));
-    return exact ? [seconds(exact[1]||exact[2]),seconds(exact[1]||exact[2])] : [0,Infinity];
+
+    // Residual time words or numerals indicate a second or unrecognised constraint.
+    const unparsed = /[\d:]|\b(?:seconds?|secs?|first half|last half|before|after|between|from|through|within|until|since|earlier than|later than|at least|at most|at the end|at the start|middle|noon|midnight|start of|end of|plus|minus)\b/;
+    for (const [kind,pattern] of patterns) {
+      const match=input.match(pattern);
+      if (!match) continue;
+      const prefix=input.slice(0,match.index);
+      const suffix=input.slice(match.index+match[0].length);
+      if (/[-+\d:]\s*$/.test(prefix) || /^[\d:.+-]\d/.test(suffix)) return invalid();
+      const question=(prefix+" "+suffix).replace(/\s+/g," ").trim();
+      if (unparsed.test(question) || /\b(?:at|to|until|or)\s*$/.test(suffix.trim())) return invalid();
+      let start=0, end=Infinity;
+      if (kind==="relative") {
+        const count=Number(match[2]);
+        if (!Number.isSafeInteger(count) || count<1) return invalid();
+        if(match[1]==="first") end=count-1;
+        else {
+          if (db.kind==="upload" && !Number.isFinite(db.duration) && (db.stopped||db.limited))
+            return invalid("The end of the source clip is unknown. Ask for an explicit range in the analyzed samples.");
+          end=Number.isFinite(db.duration)?Math.ceil(db.duration)-1:db.frames.at(-1).second;
+          start=Math.max(0,end-count+1);
+        }
+      } else if (kind==="range") {
+        start=seconds(match[1]); end=seconds(match[2]);
+      } else if (kind==="point") {
+        const time=seconds(match[2]);
+        if(match[1]==="before") end=time-1;
+        else if(match[1]==="after") start=time+1;
+        else start=end=time;
+      } else {
+        start=end=seconds(match[1]||match[2]);
+      }
+      if (!Number.isSafeInteger(start) || (end!==Infinity && !Number.isSafeInteger(end)) ||
+          (kind==="range" && end<start)) return invalid();
+      return {start,end,question,scoped:true};
+    }
+    return unparsed.test(input) || /\bat\s+\w+|\b(?:beginning|ending|timestamp)\b/.test(input) ? invalid() : {start:0,end:Infinity,question:input,scoped:false};
   }
 
   function absenceAnswer(question, frames, dbKind, result) {
@@ -146,12 +186,14 @@ const Investigator = (() => {
       " This describes the recorded detections at those sample times.",refs);
   }
 
-  function answerUpload(question,db,route){
-    const [start,end] = uploadWindow(question);
+  function answerUpload(input,db,route){
+    const scope = clipTimeScope(input,db);
+    if (scope.error) return {status:"Unsupported time expression",title:"Please clarify the time window.",body:scope.error,refs:[]};
+    const {start,end,question} = scope;
     const inWindow = db.frames.filter(frame=>frame.second>=start&&frame.second<=end);
     const coverage = "Samples checked at 1 FPS from "+db.frames[0].time+" through "+db.frames.at(-1).time+
       (db.stopped?" before analysis stopped.":db.limited?" within the first minute of the clip.":".");
-    const result = (status,title,body,refs=[]) => ({status,title,body:body+"\n"+coverage,refs});
+    const result = (status,title,body,refs=[]) => ({status,title,body:body+"\n"+(scope.scoped && inWindow.length ? "Selected samples: "+inWindow[0].time+" through "+inWindow.at(-1).time+". " : "")+coverage,refs});
     if(!inWindow.length)return result("No sampled frames","No samples in that time window.","Use a timestamp within the analyzed portion, relative to the start of the video.");
     if(/\b(same(?!\s+frame\b)|identity|identif\w*|track(?:ed|ing)?|unique|different|red|green|blue|black|white|yellow|silver|colour|color|model|ford|pickup|license|licence|plate|who|driver|owner|address|intent|armed|stolen|speed|how fast|loiter\w*|dwell|how long|gate|cross\w*|entered|left|exit\w*|alert\w*)\b/.test(question)){
       return result("Insufficient evidence","That detail is unverified.","Uploaded clips provide per-frame detections of people and vehicles. Ask when something was seen or what was visible at a timestamp.");
@@ -165,7 +207,7 @@ const Investigator = (() => {
     const isSighting=/\b(when|what|visible|seen|sightings?|detect\w*|appear(?:ed|s)?|appearances?|spotted?|frames?|show|earliest|latest)\b/.test(question);
     const isGeneric=/\b(objects?|yolo|detector|detections?|summary|summari[sz]e|video|clip)\b/.test(question)&&
       (isSighting||["objects","timeline"].includes(route(question)));
-    if(!(requested.length||isGeneric||(/\bwhat (?:happened|did you (?:see|detect)|was (?:visible|detected)|objects? (?:appeared|showed up))\b/.test(question)&&Number.isFinite(end)))) {
+    if(!(requested.length||isGeneric||(/\bwhat (?:happened|did (?:you|the camera|the detector) (?:see|detect)|was (?:visible|detected)|objects? (?:appeared|showed up))\b/.test(question)&&scope.scoped))) {
       return result("Unsupported question","Ask about what YOLO detected.","Try asking when a person appeared, when a truck was last seen, or what was visible at 00:00:07.");
     }
 
@@ -203,12 +245,18 @@ const Investigator = (() => {
     return [ts[0],ts[0]+(/\d:\d\d:\d\d/.test(q)?0:59)];
   }
   function answer(input,db,route){
-    const q=input.trim().toLowerCase(),{frames,events}=db;
+    let q=input.trim().toLowerCase();
+    const {frames,events}=db;
     const result=(status,title,body,refs=[])=>({status,title,body,refs:[...new Set(refs)]});
     const unknown=(why,refs=[])=>result("Insufficient evidence","That detail is unverified.",why,refs);
     if(!q)return unknown("Enter a question about the selected record.");
     if(db.kind==="upload")return answerUpload(q,db,route);
-    let [lo,hi]=db.kind==="clip"?uploadWindow(q):scopeTime(q);
+    let lo,hi;
+    if(db.kind==="clip"){
+      const scope=clipTimeScope(q,db);
+      if(scope.error)return result("Unsupported time expression","Please clarify the time window.",scope.error);
+      ({start:lo,end:hi,question:q}=scope);
+    } else [lo,hi]=scopeTime(q);
     const ordinal=q.match(/before (?:its |the )?(first|second|last) (?:entry|arrival|visit)/);
     if(ordinal){const ent=events.filter(e=>e.type==="entry");const target=ordinal[1]==="last"?ent.at(-1):ent[ordinal[1]==="first"?0:1];if(target)hi=Math.min(hi,target.frame.second-1);}
     const ff=frames.filter(f=>f.second>=lo&&f.second<=hi),ee=events.filter(e=>ff.includes(e.frame));
