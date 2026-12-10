@@ -1,9 +1,9 @@
-const { chromium } = require('/Users/kartikns/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const { chromium } = require('playwright');
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const root = path.resolve(__dirname, '../dataset');
 (async () => {
-  const browser = await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
+  const browser = await chromium.launch({channel:process.env.GROUNDTRACK_CHROMIUM_CHANNEL || undefined,headless:true});
   try {
     for (const id of ['cars','people']) {
       const page = await browser.newPage();

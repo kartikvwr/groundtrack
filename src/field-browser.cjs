@@ -1,8 +1,8 @@
-const {chromium}=require('/Users/kartikns/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {chromium}=require('playwright');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path'), assert=require('node:assert/strict');
 (async()=>{
-  const browser=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
+  const browser=await chromium.launch({channel:process.env.GROUNDTRACK_CHROMIUM_CHANNEL || undefined,headless:true});
   try{
     const page=await browser.newPage({viewport:{width:1280,height:900}});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));

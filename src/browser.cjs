@@ -1,11 +1,12 @@
-const {chromium}=require('/Users/kartikns/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 (async()=>{
-  const browser=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
+  const dashboard = new URL(process.argv[2] || 'http://127.0.0.1:48731/');
+  const browser=await chromium.launch({channel:process.env.GROUNDTRACK_CHROMIUM_CHANNEL || undefined,headless:true});
   try{
     const page=await browser.newPage({viewport:{width:1280,height:1000},deviceScaleFactor:1});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
-    await page.goto('http://127.0.0.1:48731/');
+    await page.goto(dashboard.href);
     await page.locator('#workspace').waitFor({state:'visible'});
     assert.equal(await page.locator('#clock').inputValue(),'0');
     await page.getByRole('button',{name:'Patrol console',exact:true}).click();
@@ -37,7 +38,7 @@ const assert=require('node:assert/strict');
     await page.setViewportSize({width:390,height:830});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     await page.screenshot({path:__dirname+'/mobile.png',fullPage:true});
-    const pdf=await page.request.get('http://127.0.0.1:48731/Groundtrack-report.pdf');
+    const pdf=await page.request.get(new URL('Groundtrack-report.pdf',dashboard).href);
     assert.equal(pdf.status(),200);
     assert.equal((await pdf.body()).subarray(0,5).toString(),'%PDF-');
     const local=require('node:path').resolve(__dirname,'../dist/index.html');
