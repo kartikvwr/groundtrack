@@ -52,3 +52,9 @@ Serve the `dist` folder over HTTP for local video analysis. The analysis worker 
 Run `node src/upload-browser.cjs http://127.0.0.1:48731/` against the local server after installing the browser test dependency above. The test analyzes the bundled pedestrian clip and checks the evidence viewer and error handling.
 
 After analyzing a clip, choose **Ask the Investigator**. The clip also appears in the Investigator's evidence-record menu while the page is open. Ask “When did a person or truck appear?”, “When was a truck last seen?”, or “What was detected at 00:00:07?” The answer lists sampled times and links the supporting frames with detection boxes. Choosing a different file replaces the available upload record.
+
+## Verification and coverage
+
+Full-patrol counts use the scheduled 22:00:00–22:00:12 IST recording window at one sample per second. The console displays a separate service-health warning for expired telemetry. Investigator controlled-patrol records use the completed on-time archive. Upload questions support inclusive whole-second ranges and the first or last N seconds. The end is relative to the source video duration even when analysis was stopped or capped.
+
+Run `node src/field-check.cjs` to reproduce the frame-level person-presence comparison against the AI-reviewed labels in `dataset/person-presence.json`. For a separate browser check, download the [MDN CC0 flower clip](https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4) and run `node src/holdout-browser.cjs http://127.0.0.1:48731/ /path/to/flower.mp4`. This checks the scoped answers and citations against the actual upload observations.

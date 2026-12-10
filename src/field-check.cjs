@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {dayEvents,retainSamples}=require('./field.js');
+const {dayEvents,retainSamples,clipSummary}=require('./field.js');
 const {clips,day}=require('./field-data.json');
 assert.equal(day.length,40);
 assert.equal(Date.parse(day.at(-1).time)-Date.parse(day[0].time),86400000);
@@ -17,3 +17,19 @@ for(const c of clips){
   assert.equal(selected.filter(f=>f.selected).length,c.id==='cars'?8:12);
 }
 console.log('Verified 30 real samples, refresh policy, two entries, two exits, dwell alert and gap rejection.');
+const labels = require("../dataset/person-presence.json");
+const predictions = require("./yolo-results.json").clips;
+const presence = {tp:0,fp:0,tn:0,fn:0,unclear:0};
+for (const [id,truth] of Object.entries(labels.clips)) {
+  for (const [i,expected] of truth.entries()) {
+    if (expected === null) { presence.unclear++; continue; }
+    const boxes = predictions[id].baseline[labels.seconds[i]];
+    const found = boxes.some(box=>box.label==="person");
+    const outcome = expected ? (found?"tp":"fn") : (found?"fp":"tn");
+    presence[outcome]++;
+  }
+}
+console.log("Frame-level person presence against visual labels", presence);
+assert.deepEqual(presence,{tp:8,fp:0,tn:5,fn:0,unclear:3});
+assert.match(clipSummary([{second:0,detections:[]}]),/no supported detections/);
+assert.match(clipSummary([{second:2,detections:[{label:"car"}]}]),/car in 1 of 1 checked samples, at second 2/);

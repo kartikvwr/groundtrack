@@ -86,23 +86,23 @@ for i,row in enumerate(table):
     rect(M,y,WIDTH,22,'#183633' if i==0 else soft if i%2==0 else '#ffffff')
     for a,b in zip(cx,row):txt(a,y+5,b,'Bold' if i==0 else 'Body',9.5,'#ffffff' if i==0 else ink)
     y+=22
-para('¹ Correct / incorrect / unverified counts. A patrol requires method coverage of every second in its sampled window.  ² Exact matches use the labeled patrol and capture second. Screen-centre coverage counts images only.',M,y+7,WIDTH,9.4,13,muted)
+para('¹ Correct / incorrect / unverified counts. A patrol requires one verified capture at every scheduled second from 22:00:00 to 22:00:12.  ² Exact matches use the labeled patrol and capture second. Screen-centre coverage counts images only.',M,y+7,WIDTH,9.4,13,muted)
 y=474
 for title,body in [
  ('A correct grand total can hide two errors','The screen-only rule produced six entries. It invented an entry for a parked vehicle during a camera pan and missed a moving vehicle while the camera followed it. Only five of seven patrol totals were correct.'),
  ('Two-second delay exposes incomplete patrols','Latest pose used 77 of 91 frames and matched four of six entry times. All seven patrol counts remained unverified. Capture-time matching covered all 91 frames, scored seven correct patrols and recovered all six times.'),
- ('At four seconds, coverage collapses','The three-second deadline expires for all 91 frames. The agent issues no verified crossing or walkway alert. The images remain searchable. In an operational setting this loss of coverage would itself warrant a service-health notification.')]:
+ ('At four seconds, coverage collapses','The three-second deadline expires for all 91 frames. The agent issues no verified crossing or walkway alert. The images remain searchable. The console displays a separate monitoring-health warning when the first verification deadline expires. Security-event counts stay separate.')]:
     y=block(y,title,body)+13
 c.showPage()
 page(4,'PROCESS, LIMITS AND NEXT STEPS','What the evidence supports',
      'These controlled tests isolate camera motion and packet timing. The results measure event logic under known simulation conditions.')
 y=203
 for title,body in [
- ('How the prototype was directed','The project began by interpreting the hiring brief and comparing several patrol ideas. The selected question was whether apparent vehicle movement represented a genuine entry. The first local check compared a screen-centre rule with a property-coordinate rule. The next iterations added delayed telemetry, an interactive dashboard, and questions about uploaded footage.'),
- ('How AI was used','OpenAI Codex proposed the simulation, generated the frames and rule implementation, built the replay and tests, and drafted this report from test outputs. The browser applies deterministic event rules. The investigator routes free-text questions with a pretrained semantic encoder, then retrieves supporting observations. It requires no hosted inference service.'),
- ('What was checked','Rules were exercised on a parked truck, a genuine entry, an exit, a boundary pause, two entries in one patrol, an occupied walkway, and a camera following a truck. A path from (−1, 5) to (+1, 0) meets the fence at y = 2.5 m, outside the opening. A regression test confirms it generates zero entries. Another check rejects a matching count when only one of two frames was evaluated. Browser checks exercise playback, evidence links, archive filters, delayed decisions and mobile layout.'),
+ ('How the prototype was directed','I asked to keep Groundtrack, test delayed telemetry on my Mac, and add an Investigator that could show the frames behind each answer. I specifically requested a test where the two blue trucks might be different. After reviewing the audit, I asked for the gate, negative-query and partial-patrol fixes to be tested and deployed.'),
+ ('How AI was used','OpenAI Codex proposed the simulation, wrote the generator, event rules, dashboard and regression tests, and drafted this report from measured outputs. I requested browser-side upload analysis and timestamped evidence for questions about my own clip.'),
+ ('What was checked','A diagonal crossing at y = 2.5 m falls outside the gate and produces zero entries. Removing five leading or trailing frames, or retaining only one verified frame, leaves the patrol total unverified. A missing second breaks walkway movement evidence. The labeled timing benchmark covers seven synthetic patrols.'),
  ('Limits and scaling','The simulated detector recognizes an exact marker palette. The benchmark assumes one identifiable truck, a flat yard, known pixel scale, steady altitude and heading, and synchronized capture clocks. Delay is constant within a replay. Next tests would vary jitter and packet loss, then use annotated real clips to evaluate detection, calibration and multi-object tracking separately.'),
- ('Scalability','For 24/7 RTSP and multi-drone fleets, ingest per drone, partition by patrol and index by capture time and object. Use hot storage for recent frames and tier older media into object storage. Expire unmatched frames after a bounded wait. A production alert needs a stable event ID for retries and a health alarm when verified coverage falls. The browser benchmark covers seven small recordings.')]:
+ ('Scalability','For 24/7 RTSP and multi-drone fleets, ingest per drone, partition by patrol and index by capture time and object. Use hot storage for recent frames and tier older media into object storage. Expire unmatched frames after a bounded wait. A production service would forward coverage warnings to operators and deduplicate retried alerts using stable event IDs. The browser benchmark covers seven small recordings.')]:
     y=block(y,title,body)+14
 if y>780: print('Review last page depth',y)
 c.showPage()
@@ -118,11 +118,13 @@ for j,meta in enumerate(sources):
     c.linkURL(meta['licenseUrl'],(x,H-358,x+w,H-342),relative=0)
 y=379
 for title,body in [
- ('Two real clips, 30 observations','The first 15 seconds of each recording were sampled once per second, resized to 384 × 216 JPEG and stripped of audio. Each sample retains its source license (linked above). These street-level cameras supply no aircraft telemetry. After motion filtering, YOLOv10n detects people and vehicles in selected images. The replay displays saved predictions.'),
- ('How much review work was skipped?','At a mean absolute brightness-change threshold of 10/255, with a five-second refresh, 8/15 traffic and 12/15 pedestrian samples qualified for review. The filter skipped 10/30 samples (33.3%). An independent YOLOv10n run on every sample (score ≥ 0.35) found target boxes in six skipped samples. These are model predictions; ground-truth accuracy and fleet throughput remain unmeasured.'),
+ ('Two real clips, 30 observations','We sampled the first 15 seconds at 1 FPS as 384 × 216 JPEGs. These street recordings supply no aircraft telemetry. The replay shows saved YOLOv10n predictions. Source licenses appear above.'),
+ ('How much review work was skipped?','At a mean absolute brightness-change threshold of 10/255, with a five-second refresh, 8/15 traffic and 12/15 pedestrian samples qualified for review. The filter skipped 10/30 samples (33.3%). An independent YOLOv10n run on every sample (score ≥ 0.35) found target boxes in six skipped samples. '),
+ ('Frame-level person check','Codex visually labeled every even second in both clips before comparing boxes. Of 16 frames, 3 night views were unclear. Against the 13 scored labels, every-frame YOLO gave 8 true positives, 5 true negatives and zero errors. This small, AI-reviewed check measures person presence; box accuracy, aerial generalization and fleet throughput remain unmeasured.'),
  ('Forty synthetic frames over exactly 24 hours','Sparse text observations include the zone, camera pose and explicit simulated track identity. The same blue Ford F-150 enters at 09:00, exits at 09:01, returns at 14:00 and exits at 14:01 IST. These identity and model details come from the simulator.'),
- ('Evidence continuity','Seven gate observations spaced ten seconds apart trigger one dwell alert at 00:01. Removing the 00:00:30 observation breaks the chain and suppresses that alert. The analyst infers no continuous presence across the intervening hourly observations.')]:
-    y=block(y,title,body)+12
+ ('Evidence continuity','Seven gate observations at ten-second intervals trigger a dwell alert at 00:01. Removing the 00:00:30 observation breaks the chain and suppresses the alert.')]:
+    y=block(y,title,body)+8
+if y>H-52:raise ValueError("Dataset page reaches the footer")
 c.showPage()
 page(6,'INVESTIGATOR / IDENTITY TEST','Can two visits be linked?',
      'The operator asks a question in their own words and selects a record. A small pretrained language encoder routes the request to searches for identity, gate crossings, alerts, objects, location and time.')
@@ -133,7 +135,7 @@ for title,body in [
  ('Identifiers only valid within a visit','The records contain visit-A and visit-B. These identifiers support crossings within each visit. They cannot link a vehicle across the five-hour gap. The answer confirms two entries and leaves identity unresolved.'),
  ('Different persistent IDs','The first visit carries T17 and the second T42. The simulator supplies evidence of two distinct trucks, even though both have the same colour and model description.'),
  ('Implementation and evaluation','MinishLab potion-base-2M (MIT) runs locally with quantized token embeddings. The model selects a query intent. Code applies time filters and constructs answers from records, preserving frame references. Controlled identity variants, paraphrases, time windows, unsupported attributes and YOLO observations are exercised in automated tests.'),
- ('Scope','Day evidence cards reconstruct synthetic text observations. Benchmark and real-clip cards display the original sampled images. The investigator supports a bounded set of patrol questions; it can misinterpret unfamiliar phrasing. These identity tests do not establish real-video vehicle re-identification performance.')]:
+ ('Scope','Day evidence cards reconstruct synthetic text observations. Benchmark and real-clip cards display the original sampled images. Controlled-patrol answers use a labeled on-time archive. The console delay applies to replay. The Investigator supports a bounded set of questions. These identity tests do not establish real-video vehicle re-identification performance.')]:
     y=block(y,title,body)+12
 c.showPage()
 
@@ -161,8 +163,8 @@ c.linkURL(pedestrian['licenseUrl'],(M,H-565,M+WIDTH,H-537),relative=0)
 
 y=575
 for title,body in [
-    ('How the answer is grounded','Choose Upload video, analyze the clip, then select Ask the Investigator. The browser runs YOLOv10n through ONNX Runtime Web. The Investigator filters detections by object class and clip-relative time, then links the matched frames. Open a citation to see the image, boxes and confidence scores.'),
-    ('What the live test established','The pedestrian clip yielded 16 samples. The question at 00:00:07 cited one frame. In a separate four-frame test, people were detected at seconds 1 and 3. Asking “Which frames contain no person?” cited only seconds 0 and 2. This means the detector recorded no person in those samples. Analysis runs locally at 1 FPS for up to one minute.'),
+    ('How the answer is grounded','Choose Upload video, analyze the clip, then select Ask the Investigator. The browser runs YOLOv10n through ONNX Runtime Web. The Investigator filters detections by object class and clip-relative time, then links the matched frames. Whole-second ranges are inclusive. Fractional timestamps prompt clarification. The last N seconds are relative to the source duration.'),
+    ('What the tests established','The pedestrian video yielded 16 samples. The question at 00:00:07 cited one frame. In a four-frame fixture with person detections at seconds 1 and 3, a negative query cited seconds 0 and 2. Five additional questions on an independent MDN flower clip checked range boundaries and evidence. One local Chrome run analyzed its six samples in 1.86 s including model startup.'),
 ]:
     y=block(y,title,body)+12
 if y>H-48:raise ValueError('Upload evidence content reaches the footer')

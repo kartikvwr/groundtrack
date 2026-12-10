@@ -1,0 +1,9 @@
+{
+  "question": "Is at least one person visibly discernible in the 384 x 216 sample?",
+  "protocol": "Codex visually reviewed every even-numbered second from each bundled clip without box overlays before comparing predictions. Unclear night frames are excluded. These are AI-reviewed frame labels from two related sequences, not independently human-validated bounding boxes.",
+  "seconds": [0, 2, 4, 6, 8, 10, 12, 14],
+  "clips": {
+    "people": [true, true, true, true, true, true, true, true],
+    "cars": [false, null, null, null, false, false, false, false]
+  }
+}
