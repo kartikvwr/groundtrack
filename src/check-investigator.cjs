@@ -52,4 +52,14 @@ check("Did any person appear between 2 and 3 seconds?",upload,/detected in 1 fra
 check("Did any person appear in the first 2 seconds?",upload,/detected in 1 frame/,["Upload · F002"]);
 check("What did YOLO detect at second 18?",upload,/before analysis stopped/,[]);
 check("Was it the same truck?",upload,/unverified/,[]);
+for(const query of ["Which frames contain no person?", "Show frames without any pedestrians", "When was a person not detected?", "Which frames don't show people?", "When did the camera not see a person?", "Which frames were missing a person?", "Where was there not a person?"]){
+  check(query,upload,/No person detection/i,["Upload · F001","Upload · F003"]);
+}
+check("No person at 00:02?",upload,/00:00:02/,["Upload · F003"]);
+check("No person at 00:01?",upload,/every checked frame/i,[]);
+check("Which frames contain no person after 8 seconds?",upload,/No samples/,[]);
+check("Which frames show a truck but no person?",upload,/rephrase/i,[]);
+check("When did the person not enter the gate?",upload,/unverified/i,[]);
+check("Show frames without a person at second 7",real,/every checked frame/i,[]);
+check("Which frames contain no person at 00:00:00?",d,/every checked frame/i,[]);
 console.log(checks+" investigator checks passed.");

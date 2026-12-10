@@ -41,7 +41,7 @@ const Investigator = (() => {
   }
   const clipTimestamp = second => new Date(second * 1000).toISOString().slice(11,19);
   const objectTerms = {
-    person:/\b(people|persons?|pedestrians?|someone|anyone)\b/,
+    person:/\b(people|persons?|pedestrians?|humans?|someone|anyone)\b/,
     truck:/\btrucks?\b/,
     car:/\bcars?\b/,
     bicycle:/\b(bicycles?|cyclists?)\b/,
@@ -96,7 +96,7 @@ const Investigator = (() => {
     if(range)return [seconds(range[1]),seconds(range[2])];
     const opening=question.match(/\bfirst (\d+) seconds?\b/);
     if(opening)return [0,Number(opening[1])-1];
-    const point = question.match(new RegExp(String.raw`\b(before|after|at|seconds?|sample)\s+(?:seconds?\s+)?(${value})\b`));
+    const point = question.match(new RegExp(String.raw`\b(before|after|at|seconds?|sample)\s+(?:seconds?\s+)?(${value})(?:\s*(?:seconds?|s))?\b`));
     if(point){
       const time=seconds(point[2]);
       if(point[1]==="before")return [0,Math.ceil(time)-1];
@@ -105,6 +105,45 @@ const Investigator = (() => {
     }
     const exact = question.match(new RegExp(String.raw`\b(${clock})\b|\b(${offset})\s*(?:seconds?|s)\b`));
     return exact ? [seconds(exact[1]||exact[2]),seconds(exact[1]||exact[2])] : [0,Infinity];
+  }
+
+  function absenceAnswer(question, frames, dbKind, result) {
+    // Only invert a detection predicate. A negative action or attribute needs a different search.
+    const q = question.replace(/[’']/g,"'").replace(/n't\b/g," not")
+      .replace(/\b(?:nobody|no one)\b/g,"no person")
+      .replace(/\b(person|people|pedestrian)[ -]free\b/g,"without a person");
+    if (!/\b(no|not|without|never|absent|absence|zero|missing|neither|excluding|except|lack(?:s|ing)?)\b/.test(q)) return null;
+    const kinds = Object.keys(objectTerms).filter(kind=>objectTerms[kind].test(q));
+    const clarify = () => result("Unsupported question","Please rephrase the question.",
+      "Ask about one detection category, for example “Which frames contain no person?”",[]);
+    if (kinds.length !== 1) return clarify();
+    const kind = kinds[0];
+    if ((dbKind==="benchmark" || dbKind==="day") && !["person","truck","vehicle"].includes(kind)) return clarify();
+
+    const template = q.replace(objectTerms[kind],"target");
+    const predicates = [
+      /\b(?:no|zero|without|lacking|missing|excluding|absence of)\s+(?:(?:a|an|any|visible|detected|recorded)\s+)*target\b/,
+      /\bnot\s+(?:have|contain|include|show|detect|see|find)\s+(?:(?:a|an|any)\s+)?target\b/,
+      /\b(?:was|were|is|are)\s+(?:there\s+)?not\s+(?:a|any)\s+target\b/,
+      /\btarget\s+(?:(?:was|were|is|are|did|does)\s+)?(?:not\s+(?:present|visible|seen|detected|recorded|appear)|absent|missing)\b/
+    ];
+    const predicate = predicates.find(pattern=>pattern.test(template));
+    if (!predicate) return clarify();
+    // Decline extra conditions instead of silently changing the meaning of a compound query.
+    const rest = template.replace(predicate," ").replace(/[\d:.,?!+–-]+/g," ");
+    const permittedWords = /\b(which|what|when|where|show|list|find|me|all|any|every|only|please|yolo|detector|camera|frames?|video|clip|samples?|seconds?|s|the|a|an|of|in|on|with|there|were|was|are|is|do|did|does|that|it|them|they|has|have|had|contain|contains|include|includes|showing|detected|visible|present|appear|appears|at|before|after|between|from|to|through|and|first|earliest|last|latest|during|my|this)\b/g;
+    if (rest.replace(permittedWords,"").trim()) return clarify();
+    const absent = frames.filter(frame=>!frame.objects.some(obj=>kind==="vehicle"?obj.kind!=="person":obj.kind===kind));
+    if (!absent.length) return result("Frame evidence","No matching frames.",
+      "Every checked frame in this window contains a "+kind+" detection.",[]);
+    const first = /\b(?:first(?! \d+ seconds?\b)|earliest)\b/.test(q);
+    const last = /\b(?:last|latest)\b/.test(q);
+    const refs = first ? absent.slice(0,1) : last ? absent.slice(-1) : absent;
+    const times = refs.slice(0,5).map(frame=>frame.time).join(", ");
+    return result("Frame evidence","No "+kind+" detection in "+absent.length+" sampled "+(absent.length===1?"frame.":"frames."),
+      (first?"First match: ":last?"Last match: ":"Matching samples: ")+times+
+      (refs.length>5?" and "+(refs.length-5)+" more in the evidence strip.":".")+
+      " This describes the recorded detections at those sample times.",refs);
   }
 
   function answerUpload(question,db,route){
@@ -118,6 +157,8 @@ const Investigator = (() => {
       return result("Insufficient evidence","That detail is unverified.","Uploaded clips provide per-frame detections of people and vehicles. Ask when something was seen or what was visible at a timestamp.");
     }
 
+    const negative=absenceAnswer(question,inWindow,db.kind,result);
+    if(negative)return negative;
     const requested=Object.keys(objectTerms).filter(kind=>objectTerms[kind].test(question));
     const observed=[...new Set(inWindow.flatMap(frame=>frame.objects.map(object=>object.kind)))];
     const groups=requested.length?requested:observed;
@@ -167,22 +208,19 @@ const Investigator = (() => {
     const unknown=(why,refs=[])=>result("Insufficient evidence","That detail is unverified.",why,refs);
     if(!q)return unknown("Enter a question about the selected record.");
     if(db.kind==="upload")return answerUpload(q,db,route);
-    let [lo,hi]=scopeTime(q);
-    if(db.kind==="clip"){
-      const offset=q.match(/\b(?:at|second|sample)\s*\+?(\d{1,2})\s*(?:seconds?|s)?\b/);
-      if(offset && !q.includes(":"))lo=hi=+offset[1];
-    }
+    let [lo,hi]=db.kind==="clip"?uploadWindow(q):scopeTime(q);
     const ordinal=q.match(/before (?:its |the )?(first|second|last) (?:entry|arrival|visit)/);
     if(ordinal){const ent=events.filter(e=>e.type==="entry");const target=ordinal[1]==="last"?ent.at(-1):ent[ordinal[1]==="first"?0:1];if(target)hi=Math.min(hi,target.frame.second-1);}
     const ff=frames.filter(f=>f.second>=lo&&f.second<=hi),ee=events.filter(e=>ff.includes(e.frame));
     const explicit=q.match(/\b[dD]\d{3}\b/i);
-    if(explicit){
-      const f=ff.find(f=>f.id.toLowerCase()===explicit[0]);if(!f)return unknown("That frame is outside this record or time window.");
-      return result("Frame record",f.id+" · "+f.time,f.zone+". "+(f.objects.map(o=>o.description||o.kind).join(", ")||"No object recorded")+".",[f]);
-    }
     if(!ff.length)return unknown("There are no sampled frames in that time window.");
     if(/license plate|number plate|registration|driver|owns?|belong|licen[cs]e|phone|name of|plate|brand of|steal|stole|stolen|weapon|armed|thief|criminal|intent|owner|who (is|was)|address|speed|how fast|weather|tomorrow|yesterday|\b(?:red|green|white|black|yellow|silver) (?:car|vehicle|truck|pickup)/.test(q))
       return unknown("The selected record does not establish that attribute. You can inspect its recorded observations.",ff.filter(f=>f.objects.length).slice(0,2));
+    const specific = explicit && ff.find(frame=>frame.id.toLowerCase()===explicit[0]);
+    if(explicit && !specific)return unknown("That frame is outside this record or time window.");
+    const negative=absenceAnswer(explicit?q.replace(explicit[0],""):q,specific?[specific]:ff,db.kind,result);
+    if(negative)return negative;
+    if(specific)return result("Frame record",specific.id+" · "+specific.time,specific.zone+". "+(specific.objects.map(o=>o.description||o.kind).join(", ")||"No object recorded")+".",[specific]);
     function entriesInWindow(){return ee.filter(e=>e.type==="entry");}
     let intent=route(q);
     const asksPeople=/\b(person|people|pedestrians?|someone|anyone)\b/.test(q);
